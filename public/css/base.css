@@ -1,0 +1,161 @@
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    overflow-x: clip;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--ink-1);
+    accent-color: var(--accent);
+    scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+    scrollbar-width: thin;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Legacy WebKit scrollbar fallback gated cleanly */
+  @supports not (scrollbar-color: auto) {
+    html {
+      scrollbar-width: auto;
+    }
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--scroll-track);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--scroll-thumb);
+      border-radius: var(--r-pill);
+    }
+  }
+
+  /* Suppress transitions during manual theme switch (better-motion) */
+  html.is-theme-switching *,
+  html.is-theme-switching *::before,
+  html.is-theme-switching *::after {
+    transition-duration: 0.001ms !important;
+  }
+
+  body {
+    position: relative;
+    line-height: 1.5;
+    font-size: 0.9375rem;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    caret-color: var(--accent);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--ink-1);
+  }
+
+  /* Luminous Optical Ambient Mesh behind frosted glass panels */
+  .ambient-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(62% 52% at 14% 8%, var(--mesh-1) 0%, transparent 70%),
+      radial-gradient(54% 48% at 88% 16%, var(--mesh-2) 0%, transparent 72%),
+      radial-gradient(58% 55% at 52% 94%, var(--mesh-3) 0%, transparent 74%),
+      var(--bg-canvas);
+  }
+
+  /* Subtle tactile noise grain for optical glass realism */
+  .ambient-canvas::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0.025;
+    background-image: radial-gradient(var(--ink-1) 0.5px, transparent 0.5px);
+    background-size: 16px 16px;
+  }
+
+  h1, h2, h3, h4 {
+    margin: 0;
+    color: var(--ink-1);
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    min-width: 0;
+  }
+
+  p, li, dd {
+    margin: 0;
+    text-wrap: pretty;
+  }
+
+  button, input, select, textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    border: 0;
+    background: none;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.48;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .mono, code {
+    font-family: var(--font-mono);
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .privacy-masked {
+    filter: blur(6px);
+    user-select: none;
+  }
+
+  /* Global reduced-motion compliance */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

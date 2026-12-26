@@ -1,0 +1,299 @@
+/* DockShift · Luminous Optical Glass Design System
+ * Layout Profile: Apple HIG (--cf-*) · 4/8px spatial rhythm, size-class adaptive
+ * Lucian UX/UI Prompt theme bridge (--ux-*) · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/
+ */
+
+@layer tokens, base, components, layout, bridges;
+
+@layer tokens {
+  :root {
+    color-scheme: light dark;
+
+    /* Typography */
+    --font-sans: "Pretendard Variable", Pretendard, "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+
+    /* Apple HIG spatial rhythm (--cf-*) */
+    --cf-space-1: 4px;
+    --cf-space-2: 8px;
+    --cf-space-3: 12px;
+    --cf-space-4: 16px;
+    --cf-space-5: 20px;
+    --cf-space-6: 24px;
+    --cf-space-8: 32px;
+    --cf-space-10: 48px;
+    --cf-container-max: 1240px;
+    --cf-grid-gutter: 20px;
+    --cf-grid-margin: 16px;
+    --cf-target-min: 44px;
+    --cf-safe-top: env(safe-area-inset-top, 0px);
+    --cf-safe-right: env(safe-area-inset-right, 0px);
+    --cf-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --cf-safe-left: env(safe-area-inset-left, 0px);
+
+    /* Concentric radii (outer = inner + padding) */
+    --r-xs: 8px;
+    --r-sm: 12px;
+    --r-md: 16px;
+    --r-lg: 22px;
+    --r-xl: 26px;
+    --r-pill: 9999px;
+
+    /* Light palette — Arctic Studio Glass (Daylight) */
+    --bg-canvas-light: oklch(95.5% 0.012 222);
+    --mesh-1-light: oklch(86% 0.07 205 / 0.55);
+    --mesh-2-light: oklch(89% 0.06 165 / 0.48);
+    --mesh-3-light: oklch(91% 0.045 78 / 0.42);
+
+    --glass-1-light: oklch(99.5% 0.004 220 / 0.68);
+    --glass-2-light: oklch(99% 0.005 220 / 0.48);
+    --glass-3-light: oklch(94% 0.012 222 / 0.56);
+    --glass-strong-light: oklch(99.5% 0.003 220 / 0.84);
+    --glass-border-light: oklch(24% 0.02 225 / 0.11);
+    --glass-border-strong-light: oklch(24% 0.025 225 / 0.20);
+    --glass-rim-light: oklch(100% 0 0 / 0.82);
+
+    --ink-1-light: oklch(18% 0.02 232);
+    --ink-2-light: oklch(39% 0.022 228);
+    --ink-3-light: oklch(52% 0.018 228);
+    --line-light: oklch(20% 0.02 225 / 0.09);
+
+    --accent-light: oklch(48% 0.135 218);
+    --accent-hover-light: oklch(43% 0.145 218);
+    --accent-soft-light: oklch(52% 0.13 218 / 0.13);
+    --accent-ink-light: oklch(99% 0.005 220);
+
+    --ok-light: oklch(46% 0.13 162);
+    --ok-soft-light: oklch(52% 0.14 162 / 0.14);
+    --warn-light: oklch(53% 0.15 58);
+    --warn-soft-light: oklch(62% 0.16 62 / 0.16);
+    --danger-light: oklch(51% 0.18 22);
+    --danger-soft-light: oklch(55% 0.18 22 / 0.14);
+    --info-light: oklch(50% 0.12 238);
+
+    --shadow-soft-light: 0 2px 6px oklch(22% 0.03 225 / 0.05), 0 18px 42px -18px oklch(22% 0.04 225 / 0.18);
+    --shadow-pop-light: 0 4px 12px oklch(22% 0.03 225 / 0.08), 0 26px 56px -16px oklch(22% 0.05 225 / 0.26);
+    --backdrop-light: oklch(18% 0.02 225 / 0.32);
+
+    /* Dark palette — Obsidian Smoked Glass (Home Server Night Desk) */
+    --bg-canvas-dark: oklch(13.5% 0.014 232);
+    --mesh-1-dark: oklch(34% 0.095 212 / 0.44);
+    --mesh-2-dark: oklch(32% 0.08 168 / 0.36);
+    --mesh-3-dark: oklch(28% 0.05 248 / 0.30);
+
+    --glass-1-dark: oklch(20.5% 0.016 232 / 0.62);
+    --glass-2-dark: oklch(18% 0.014 232 / 0.44);
+    --glass-3-dark: oklch(26% 0.018 232 / 0.54);
+    --glass-strong-dark: oklch(21.5% 0.016 232 / 0.86);
+    --glass-border-dark: oklch(98% 0.006 220 / 0.11);
+    --glass-border-strong-dark: oklch(98% 0.008 220 / 0.20);
+    --glass-rim-dark: oklch(100% 0 0 / 0.14);
+
+    --ink-1-dark: oklch(95% 0.008 220);
+    --ink-2-dark: oklch(76% 0.014 222);
+    --ink-3-dark: oklch(61% 0.015 224);
+    --line-dark: oklch(100% 0 0 / 0.09);
+
+    --accent-dark: oklch(76% 0.12 204);
+    --accent-hover-dark: oklch(81% 0.12 204);
+    --accent-soft-dark: oklch(76% 0.12 204 / 0.16);
+    --accent-ink-dark: oklch(14% 0.02 225);
+
+    --ok-dark: oklch(78% 0.13 162);
+    --ok-soft-dark: oklch(76% 0.13 162 / 0.16);
+    --warn-dark: oklch(80% 0.14 68);
+    --warn-soft-dark: oklch(80% 0.14 68 / 0.17);
+    --danger-dark: oklch(74% 0.16 22);
+    --danger-soft-dark: oklch(72% 0.17 22 / 0.17);
+    --info-dark: oklch(77% 0.11 232);
+
+    --shadow-soft-dark: 0 2px 8px oklch(0% 0 0 / 0.34), 0 22px 48px -18px oklch(0% 0 0 / 0.62);
+    --shadow-pop-dark: 0 6px 16px oklch(0% 0 0 / 0.44), 0 32px 64px -18px oklch(0% 0 0 / 0.78);
+    --backdrop-dark: oklch(6% 0.01 232 / 0.62);
+
+    /* Resolved active semantic tokens (Light fallback first) */
+    --bg-canvas: var(--bg-canvas-light);
+    --mesh-1: var(--mesh-1-light);
+    --mesh-2: var(--mesh-2-light);
+    --mesh-3: var(--mesh-3-light);
+    --glass-1: var(--glass-1-light);
+    --glass-2: var(--glass-2-light);
+    --glass-3: var(--glass-3-light);
+    --glass-strong: var(--glass-strong-light);
+    --glass-border: var(--glass-border-light);
+    --glass-border-strong: var(--glass-border-strong-light);
+    --glass-rim: var(--glass-rim-light);
+    --ink-1: var(--ink-1-light);
+    --ink-2: var(--ink-2-light);
+    --ink-3: var(--ink-3-light);
+    --line: var(--line-light);
+    --accent: var(--accent-light);
+    --accent-hover: var(--accent-hover-light);
+    --accent-soft: var(--accent-soft-light);
+    --accent-ink: var(--accent-ink-light);
+    --ok: var(--ok-light);
+    --ok-soft: var(--ok-soft-light);
+    --warn: var(--warn-light);
+    --warn-soft: var(--warn-soft-light);
+    --danger: var(--danger-light);
+    --danger-soft: var(--danger-soft-light);
+    --info: var(--info-light);
+    --shadow-soft: var(--shadow-soft-light);
+    --shadow-pop: var(--shadow-pop-light);
+    --backdrop: var(--backdrop-light);
+
+    /* Resource meter category segments */
+    --seg-ai: oklch(54% 0.14 218);
+    --seg-wsl: oklch(55% 0.13 175);
+    --seg-dev: oklch(60% 0.14 68);
+    --seg-tray: oklch(54% 0.10 250);
+    --seg-os: oklch(52% 0.03 230);
+    --seg-free: oklch(24% 0.02 225 / 0.09);
+
+    /* Scrollbar & control surface micro-tokens */
+    --scroll-track: transparent;
+    --scroll-thumb: oklch(40% 0.02 225 / 0.28);
+    --btn-primary-rim: oklch(100% 0 0 / 0.25);
+    --pill-shadow: 0 6px 18px -8px oklch(20% 0.04 225 / 0.28);
+    --sw-track-shadow: inset 0 1px 2px oklch(10% 0.02 225 / 0.14);
+    --sw-thumb-bg: oklch(99.5% 0.002 220);
+    --sw-thumb-shadow: 0 1px 3px oklch(10% 0.02 225 / 0.28), 0 4px 10px -3px oklch(10% 0.02 225 / 0.25);
+
+    /* Motion curves (better-motion: ease-out + no-bounce spring approximation) */
+    --ease-out: cubic-bezier(0.2, 0, 0, 1);
+    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+    --dur-fast: 150ms;
+    --dur-med: 250ms;
+    --dur-panel: 340ms;
+  }
+
+  /* Fallback for browsers without light-dark() */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg-canvas: var(--bg-canvas-dark);
+      --mesh-1: var(--mesh-1-dark);
+      --mesh-2: var(--mesh-2-dark);
+      --mesh-3: var(--mesh-3-dark);
+      --glass-1: var(--glass-1-dark);
+      --glass-2: var(--glass-2-dark);
+      --glass-3: var(--glass-3-dark);
+      --glass-strong: var(--glass-strong-dark);
+      --glass-border: var(--glass-border-dark);
+      --glass-border-strong: var(--glass-border-strong-dark);
+      --glass-rim: var(--glass-rim-dark);
+      --ink-1: var(--ink-1-dark);
+      --ink-2: var(--ink-2-dark);
+      --ink-3: var(--ink-3-dark);
+      --line: var(--line-dark);
+      --accent: var(--accent-dark);
+      --accent-hover: var(--accent-hover-dark);
+      --accent-soft: var(--accent-soft-dark);
+      --accent-ink: var(--accent-ink-dark);
+      --ok: var(--ok-dark);
+      --ok-soft: var(--ok-soft-dark);
+      --warn: var(--warn-dark);
+      --warn-soft: var(--warn-soft-dark);
+      --danger: var(--danger-dark);
+      --danger-soft: var(--danger-soft-dark);
+      --info: var(--info-dark);
+      --shadow-soft: var(--shadow-soft-dark);
+      --shadow-pop: var(--shadow-pop-dark);
+      --backdrop: var(--backdrop-dark);
+      --seg-ai: oklch(75% 0.12 206);
+      --seg-wsl: oklch(76% 0.13 166);
+      --seg-dev: oklch(79% 0.14 70);
+      --seg-tray: oklch(72% 0.10 248);
+      --seg-os: oklch(62% 0.025 230);
+      --seg-free: oklch(100% 0 0 / 0.10);
+      --scroll-thumb: oklch(86% 0.01 220 / 0.24);
+    }
+  }
+
+  /* Modern light-dark() progressive enhancement */
+  @supports (color: light-dark(white, black)) {
+    :root {
+      --bg-canvas: light-dark(var(--bg-canvas-light), var(--bg-canvas-dark));
+      --mesh-1: light-dark(var(--mesh-1-light), var(--mesh-1-dark));
+      --mesh-2: light-dark(var(--mesh-2-light), var(--mesh-2-dark));
+      --mesh-3: light-dark(var(--mesh-3-light), var(--mesh-3-dark));
+      --glass-1: light-dark(var(--glass-1-light), var(--glass-1-dark));
+      --glass-2: light-dark(var(--glass-2-light), var(--glass-2-dark));
+      --glass-3: light-dark(var(--glass-3-light), var(--glass-3-dark));
+      --glass-strong: light-dark(var(--glass-strong-light), var(--glass-strong-dark));
+      --glass-border: light-dark(var(--glass-border-light), var(--glass-border-dark));
+      --glass-border-strong: light-dark(var(--glass-border-strong-light), var(--glass-border-strong-dark));
+      --glass-rim: light-dark(var(--glass-rim-light), var(--glass-rim-dark));
+      --ink-1: light-dark(var(--ink-1-light), var(--ink-1-dark));
+      --ink-2: light-dark(var(--ink-2-light), var(--ink-2-dark));
+      --ink-3: light-dark(var(--ink-3-light), var(--ink-3-dark));
+      --line: light-dark(var(--line-light), var(--line-dark));
+      --accent: light-dark(var(--accent-light), var(--accent-dark));
+      --accent-hover: light-dark(var(--accent-hover-light), var(--accent-hover-dark));
+      --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
+      --accent-ink: light-dark(var(--accent-ink-light), var(--accent-ink-dark));
+      --ok: light-dark(var(--ok-light), var(--ok-dark));
+      --ok-soft: light-dark(var(--ok-soft-light), var(--ok-soft-dark));
+      --warn: light-dark(var(--warn-light), var(--warn-dark));
+      --warn-soft: light-dark(var(--warn-soft-light), var(--warn-soft-dark));
+      --danger: light-dark(var(--danger-light), var(--danger-dark));
+      --danger-soft: light-dark(var(--danger-soft-light), var(--danger-soft-dark));
+      --info: light-dark(var(--info-light), var(--info-dark));
+      --seg-ai: light-dark(oklch(54% 0.14 218), oklch(75% 0.12 206));
+      --seg-wsl: light-dark(oklch(55% 0.13 175), oklch(76% 0.13 166));
+      --seg-dev: light-dark(oklch(60% 0.14 68), oklch(79% 0.14 70));
+      --seg-tray: light-dark(oklch(54% 0.10 250), oklch(72% 0.10 248));
+      --seg-os: light-dark(oklch(52% 0.03 230), oklch(62% 0.025 230));
+      --seg-free: light-dark(oklch(24% 0.02 225 / 0.09), oklch(100% 0 0 / 0.10));
+      --scroll-thumb: light-dark(oklch(40% 0.02 225 / 0.28), oklch(86% 0.01 220 / 0.24));
+    }
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --shadow-soft: var(--shadow-soft-light);
+    --shadow-pop: var(--shadow-pop-light);
+    --backdrop: var(--backdrop-light);
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --shadow-soft: var(--shadow-soft-dark);
+    --shadow-pop: var(--shadow-pop-dark);
+    --backdrop: var(--backdrop-dark);
+  }
+
+  @media (min-width: 640px) {
+    :root {
+      --cf-grid-margin: 24px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    :root {
+      --cf-grid-margin: 32px;
+      --cf-grid-gutter: 24px;
+    }
+  }
+}
+
+/* Bridge: Lucian UX/UI (--ux-*) -> DockShift glass tokens */
+@layer bridges {
+  :root {
+    --ux-page: var(--bg-canvas);
+    --ux-surface: var(--glass-strong);
+    --ux-surface-2: var(--glass-2);
+    --ux-surface-3: var(--glass-3);
+    --ux-ink: var(--ink-1);
+    --ux-ink-2: var(--ink-2);
+    --ux-ink-3: var(--ink-3);
+    --ux-line: var(--glass-border);
+    --ux-line-2: var(--glass-border-strong);
+    --ux-accent: var(--accent);
+    --ux-accent-ink: var(--accent-ink);
+    --ux-mint: var(--ok);
+    --ux-warn: var(--warn);
+    --ux-danger: var(--danger);
+    --ux-ease: var(--ease-out);
+    --ux-spring: var(--ease-spring);
+  }
+}

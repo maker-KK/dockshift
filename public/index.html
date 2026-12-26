@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="dockshift-token" content="__DOCKSHIFT_TOKEN__">
+  <meta name="description" content="Translucent glassmorphic background service control deck for hybrid laptop and home-server Windows PCs.">
+  <title>DockShift: Hybrid Laptop &amp; Home-Server Service Deck</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/layout.css">
+</head>
+<body>
+  <div class="ambient-canvas" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Floating Translucent Command Bar -->
+    <header class="topbar glass-panel">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="ico" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="12" rx="2.5"></rect>
+            <path d="M8 20h8M12 16v4"></path>
+            <path d="M7.5 10h4m2 0h3"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">DockShift</span>
+          <div class="host-sub">
+            <span id="host-name">Loading…</span>
+            <span id="live-badge" class="badge badge-standby">LIVE</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Signature Control: Ported Lucian #039 Sliding Glass Mode Switcher -->
+      <div class="mode-bar-wrap">
+        <div id="mode-tabs" class="u039-tabs" role="tablist" aria-label="Operating Mode">
+          <span id="mode-pill" class="u039-pill" aria-hidden="true"></span>
+        </div>
+        <button type="button" id="btn-new-mode" class="btn btn-icon" title="커스텀 모드 추가" aria-label="커스텀 모드 추가">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+        </button>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="btn-privacy" class="btn btn-sm" aria-pressed="false" title="스크린샷용 호스트·경로 프라이버시 가림">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.8-3 8.5-7 10-4-1.5-7-5.2-7-10V6l7-3z"></path></svg>
+          <span data-i18n="privacy">프라이버시</span>
+        </button>
+        <button type="button" id="btn-audit" class="btn btn-sm" title="실행 기록">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 2"></path><circle cx="12" cy="12" r="9"></circle></svg>
+          <span data-i18n="auditLog">기록</span>
+        </button>
+        <button type="button" id="btn-lang" class="btn btn-sm" title="Switch Language">EN</button>
+        <button type="button" id="btn-theme" class="btn btn-icon btn-sm" aria-label="테마 전환" title="라이트 / 다크 전환">
+          <svg id="theme-ico" class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4l1.4-1.4"></path></svg>
+        </button>
+        <button type="button" id="btn-refresh" class="btn btn-icon btn-sm" aria-label="새로고침" title="실시간 다시 스캔">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"></path><path d="M21 3v5h-5"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Battery Auto-Suggestion Banner (shown only on Battery when in Home-Server mode) -->
+    <section id="battery-banner" class="battery-banner" hidden aria-live="polite">
+      <div>
+        <strong data-i18n="batterySuggestTitle">배터리 전원으로 전환되었습니다</strong>
+        <p id="battery-suggest-desc" style="font-size:0.84rem;color:var(--ink-2);margin-top:2px;"></p>
+      </div>
+      <button type="button" id="btn-quick-battery" class="btn btn-primary btn-sm" data-i18n="switchToBattery">외출 모드 미리보기</button>
+    </section>
+
+    <!-- Hero Overview: Live Segmented Resource Meter + Transparent Mode Shift Preview -->
+    <section class="overview-grid" aria-label="System Overview">
+      <div class="glass-panel telemetry-panel">
+        <div class="telemetry-head">
+          <div>
+            <h1 class="telemetry-title" data-i18n="heroHeading">백그라운드 서비스 제어</h1>
+            <p id="sys-subtitle" class="telemetry-sub">실시간 하드웨어 및 백그라운드 리소스 점검 중…</p>
+          </div>
+          <span id="power-pill" class="power-pill">
+            <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"></path></svg>
+            <span id="power-label">AC 전원</span>
+          </span>
+        </div>
+
+        <!-- Ported Lucian #472 Interactive Segmented Resource Meter -->
+        <div id="ram-meter" class="u472" aria-label="Memory breakdown"></div>
+
+        <div class="metrics-strip">
+          <div class="metric-cell">
+            <span class="metric-label" data-i18n="metricRam">OS 메모리</span>
+            <span id="m-ram" class="metric-val">--</span>
+            <span id="m-commit" class="metric-meta">Commit --</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label" data-i18n="metricVram">GPU VRAM</span>
+            <span id="m-vram" class="metric-val">--</span>
+            <span id="m-gpu-meta" class="metric-meta">--</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label" data-i18n="metricActive">실행 중 서비스</span>
+            <span id="m-active" class="metric-val">--</span>
+            <span id="m-issues" class="metric-meta">--</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label" data-i18n="metricDisk">시스템 디스크</span>
+            <span id="m-disk" class="metric-val">--</span>
+            <span id="m-uptime" class="metric-meta">--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Transparent Mode Shift Preview Card -->
+      <aside class="glass-panel shift-panel" aria-labelledby="shift-title">
+        <div class="shift-head">
+          <div>
+            <h2 id="shift-title" class="shift-title">홈서버 모드</h2>
+            <p id="shift-desc" class="shift-desc">모드를 고르면 실제 변경될 항목과 절감 메모리를 먼저 투명하게 보여줍니다.</p>
+          </div>
+          <span id="shift-badge" class="badge badge-running">활성</span>
+        </div>
+
+        <div id="shift-summary" class="shift-summary-row"></div>
+        <div id="shift-diff-list" class="shift-diff-list"></div>
+
+        <div class="shift-actions">
+          <span id="shift-footnote" style="font-size:0.78rem;color:var(--ink-3);">체크 해제한 항목은 유지됩니다</span>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="btn-delete-mode" class="btn btn-danger btn-sm" hidden data-i18n="deleteMode">모드 삭제</button>
+            <button type="button" id="btn-apply-mode" class="btn btn-primary" disabled data-i18n="applyMode">모드 전환 실행</button>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Filter & Search Strip -->
+    <section class="glass-strip controls-bar" aria-label="Service Filters">
+      <div id="cat-chips" class="cat-chips" role="group" aria-label="카테고리 필터"></div>
+
+      <div class="search-sort-group">
+        <div class="search-box">
+          <label for="search-input" class="sr-only" data-i18n="searchLabel">서비스 검색</label>
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <input id="search-input" class="glass-input" type="search" placeholder="이름 · 포트 검색 ( / )" autocomplete="off">
+        </div>
+        <label for="status-filter" class="sr-only" data-i18n="statusFilter">상태 필터</label>
+        <select id="status-filter" class="glass-select">
+          <option value="all" data-i18n="filterAll">모든 상태</option>
+          <option value="active" data-i18n="filterActive">실행 중 · 대기</option>
+          <option value="stopped" data-i18n="filterStopped">중지 · 비활성</option>
+          <option value="issues" data-i18n="filterIssues">오류 · 경고</option>
+        </select>
+        <label for="sort-select" class="sr-only" data-i18n="sortLabel">정렬</label>
+        <select id="sort-select" class="glass-select">
+          <option value="memory" data-i18n="sortMemory">메모리 높은 순</option>
+          <option value="status" data-i18n="sortStatus">실행 상태 순</option>
+          <option value="name" data-i18n="sortName">이름 순</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Main Unified Service Control Deck -->
+    <main class="glass-panel deck-panel">
+      <div class="deck-header">
+        <div class="deck-title-group">
+          <h2 id="deck-heading" style="font-size:1rem;" data-i18n="allServices">발견된 백그라운드 항목</h2>
+          <span id="deck-count" class="deck-count">0개</span>
+        </div>
+        <span style="font-size:0.78rem;color:var(--ink-3);" data-i18n="deckHint">스위치로 즉시 제어하거나 항목을 눌러 상세 경로·모드 포함 여부를 설정하세요</span>
+      </div>
+      <ul id="service-list" class="service-list" aria-live="polite"></ul>
+    </main>
+
+    <footer class="footer-bar">
+      <div class="footer-meta">
+        <span>DockShift</span>
+        <span>Loopback 127.0.0.1</span>
+        <span>Host / Origin / CSRF Guard Active</span>
+      </div>
+      <span id="last-updated" class="num">--</span>
+    </footer>
+  </div>
+
+  <!-- Native <dialog closedby="any"> Service Inspector -->
+  <dialog id="inspector-dialog" class="glass-dialog" closedby="any" aria-labelledby="insp-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <div>
+          <h2 id="insp-title" style="font-size:1.05rem;">Service Detail</h2>
+          <p id="insp-sub" style="font-size:0.8rem;color:var(--ink-2);margin-top:2px;"></p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-dialog aria-label="닫기">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+        </button>
+      </div>
+      <div id="insp-body" class="dialog-body"></div>
+      <div id="insp-footer" class="dialog-footer"></div>
+    </div>
+  </dialog>
+
+  <!-- Native <dialog closedby="any"> Create Custom Mode -->
+  <dialog id="custom-mode-dialog" class="glass-dialog" closedby="any" aria-labelledby="cm-title">
+    <form id="custom-mode-form" class="dialog-shell" novalidate>
+      <div class="dialog-header">
+        <h2 id="cm-title" style="font-size:1.05rem;" data-i18n="newModeTitle">새 커스텀 모드 만들기</h2>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-dialog aria-label="닫기">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <label for="cm-name" style="font-size:0.84rem;font-weight:560;" data-i18n="modeNameLabel">모드 이름</label>
+          <input id="cm-name" class="glass-input" type="text" required maxlength="36" placeholder="예: 카페 코딩, 야간 배치">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <label for="cm-desc" style="font-size:0.84rem;font-weight:560;" data-i18n="modeDescLabel">설명</label>
+          <input id="cm-desc" class="glass-input" type="text" maxlength="120" placeholder="현재 켜져 있는 서비스 상태를 그대로 프리셋으로 저장합니다">
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;cursor:pointer;">
+          <input id="cm-snapshot" type="checkbox" checked>
+          <span data-i18n="snapshotCurrent">현재 실행/중지 상태를 이 모드의 기본값으로 스냅샷 저장</span>
+        </label>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn" data-close-dialog data-i18n="cancel">취소</button>
+        <button type="submit" class="btn btn-primary" data-i18n="saveMode">모드 저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native <dialog closedby="any"> Audit Trail -->
+  <dialog id="audit-dialog" class="glass-dialog" closedby="any" aria-labelledby="audit-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <h2 id="audit-title" style="font-size:1.05rem;" data-i18n="auditTitle">실행 기록 (Audit Trail)</h2>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-dialog aria-label="닫기">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+        </button>
+      </div>
+      <div id="audit-body" class="dialog-body"></div>
+      <div class="dialog-footer">
+        <button type="button" class="btn" data-close-dialog data-i18n="close">닫기</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Ported Lucian #435 Stacked Glass Toast Host -->
+  <div class="u435-host">
+    <section id="toast-region" class="u435-rg" aria-label="Notifications" aria-live="polite"></section>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

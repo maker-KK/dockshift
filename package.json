@@ -1,0 +1,30 @@
+{
+  "name": "dockshift",
+  "version": "1.0.0",
+  "description": "Translucent glassmorphic background service control deck for hybrid laptop / home-server Windows PCs.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "dockshift": "./server.mjs"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "demo": "node server.mjs --demo",
+    "test": "node --test tests/*.test.mjs",
+    "audit:opsec": "node tests/opsec-scan.mjs"
+  },
+  "keywords": [
+    "windows",
+    "dashboard",
+    "homeserver",
+    "laptop",
+    "background-services",
+    "glassmorphism",
+    "local-llm",
+    "battery",
+    "control-deck"
+  ]
+}
