@@ -75,6 +75,41 @@
       <button type="button" id="btn-quick-battery" class="btn btn-primary btn-sm" data-i18n="switchToBattery">외출 모드 미리보기</button>
     </section>
 
+    <!-- Auto-Dock Sensor & 5-Min Idle Trigger Strip -->
+    <section id="autodock-bar" class="glass-strip autodock-bar" aria-label="Auto-Dock Server Mode">
+      <div class="autodock-left">
+        <span class="autodock-icon" aria-hidden="true">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><circle cx="12" cy="19.5" r="1"></circle><rect x="2" y="3" width="20" height="7" rx="2"></rect></svg>
+        </span>
+        <div class="autodock-text">
+          <div class="autodock-title-row">
+            <strong data-i18n="autoDockTitle">자동 홈서버 전환</strong>
+            <span id="ad-phase-badge" class="badge badge-stopped">--</span>
+          </div>
+          <div id="ad-sensor-row" class="autodock-sensors">
+            <span id="ad-ac-pill" class="badge badge-stopped">AC --</span>
+            <span id="ad-hdmi-pill" class="badge badge-stopped">HDMI --</span>
+            <span id="ad-idle-text" class="num" style="font-size:0.78rem;color:var(--ink-3);"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="autodock-controls">
+        <button type="button" id="btn-bind-hdmi" class="btn btn-sm" hidden></button>
+        <label for="ad-delay" class="sr-only" data-i18n="autoDockDelayLabel">대기 시간</label>
+        <select id="ad-delay" class="glass-select ad-select">
+          <option value="180" data-i18n="delay3m">3분 무변화</option>
+          <option value="300" selected data-i18n="delay5m">5분 무변화</option>
+          <option value="600" data-i18n="delay10m">10분 무변화</option>
+          <option value="900" data-i18n="delay15m">15분 무변화</option>
+        </select>
+        <label class="u433-sw-wrap" id="ad-sw-wrap" title="자동 홈서버 전환 켜기/끄기">
+          <input id="ad-enabled" class="u433-in" type="checkbox" role="switch" aria-label="자동 홈서버 전환">
+          <span class="u433-sw" aria-hidden="true"></span>
+        </label>
+      </div>
+    </section>
+
     <!-- Hero Overview: Live Segmented Resource Meter + Transparent Mode Shift Preview -->
     <section class="overview-grid" aria-label="System Overview">
       <div class="glass-panel telemetry-panel">

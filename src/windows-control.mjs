@@ -242,7 +242,12 @@ export class ControlEngine {
             : turningOff && item.pids && item.pids.length > 0
               ? `Stop-Process -Id ${item.pids.map((p) => Number(p)).filter(Number.isInteger).join(',')} -Force -ErrorAction SilentlyContinue;`
               : '';
-        script = `New-Item -Path ${psSingleQuote(regPath)} -Force | Out-Null; Set-ItemProperty -Path ${psSingleQuote(regPath)} -Name ${valName} -Type Binary -Value ([byte[]]${bytesExpr}); ${procStop}`;
+        // When re-enabling a Startup Folder shortcut (.lnk) that isn't running yet, launch it immediately
+        const lnkLaunch =
+          !turningOff && item.startupKind === 'startup-folder' && item.status !== 'running'
+            ? `$lnk = Join-Path "$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs\\Startup" ${valName}; if (Test-Path $lnk) { Start-Process -FilePath $lnk -WindowStyle Hidden -ErrorAction SilentlyContinue };`
+            : '';
+        script = `New-Item -Path ${psSingleQuote(regPath)} -Force | Out-Null; Set-ItemProperty -Path ${psSingleQuote(regPath)} -Name ${valName} -Type Binary -Value ([byte[]]${bytesExpr}); ${procStop} ${lnkLaunch}`;
       } else if (item.sourceType === 'listener') {
         if ((action === 'stop' || action === 'disable') && item.pids && item.pids.length > 0) {
           const validPids = item.pids.map((p) => Number(p)).filter((n) => Number.isInteger(n) && n > 4);

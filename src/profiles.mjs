@@ -41,6 +41,16 @@ export const BUILTIN_MODES = [
   },
 ];
 
+export const DEFAULT_AUTODOCK = {
+  enabled: false,
+  requireAc: true,
+  requireHdmi: true,
+  displayFilter: '',
+  delaySeconds: 300,
+  requireIdle: true,
+  targetMode: 'home-server',
+};
+
 export function defaultProfileStorePath() {
   return path.join(os.homedir(), '.dockshift', 'profiles.json');
 }
@@ -52,6 +62,7 @@ export class ProfileStore {
     this.state = {
       activeMode: 'home-server',
       autoSuggestBattery: true,
+      autoDock: structuredClone(DEFAULT_AUTODOCK),
       modes: structuredClone(BUILTIN_MODES),
     };
     if (this.persist) {
@@ -69,6 +80,18 @@ export class ProfileStore {
         }
         if (typeof raw.autoSuggestBattery === 'boolean') {
           this.state.autoSuggestBattery = raw.autoSuggestBattery;
+        }
+        if (raw.autoDock && typeof raw.autoDock === 'object') {
+          this.state.autoDock = {
+            ...structuredClone(DEFAULT_AUTODOCK),
+            enabled: Boolean(raw.autoDock.enabled),
+            requireAc: raw.autoDock.requireAc !== false,
+            requireHdmi: raw.autoDock.requireHdmi !== false,
+            displayFilter: String(raw.autoDock.displayFilter || '').slice(0, 80),
+            delaySeconds: Math.min(3600, Math.max(10, Number(raw.autoDock.delaySeconds || 300))),
+            requireIdle: raw.autoDock.requireIdle !== false,
+            targetMode: typeof raw.autoDock.targetMode === 'string' ? raw.autoDock.targetMode : 'home-server',
+          };
         }
         if (Array.isArray(raw.modes)) {
           const byId = new Map(BUILTIN_MODES.map((m) => [m.id, structuredClone(m)]));
@@ -113,6 +136,36 @@ export class ProfileStore {
 
   getMode(modeId) {
     return this.state.modes.find((m) => m.id === modeId) || null;
+  }
+
+  getAutoDockConfig() {
+    return structuredClone(this.state.autoDock || DEFAULT_AUTODOCK);
+  }
+
+  updateAutoDockConfig(patch = {}) {
+    const cur = this.getAutoDockConfig();
+    const next = { ...cur };
+    if (typeof patch.enabled === 'boolean') next.enabled = patch.enabled;
+    if (typeof patch.requireAc === 'boolean') next.requireAc = patch.requireAc;
+    if (typeof patch.requireHdmi === 'boolean') next.requireHdmi = patch.requireHdmi;
+    if (typeof patch.requireIdle === 'boolean') next.requireIdle = patch.requireIdle;
+    if (typeof patch.displayFilter === 'string') next.displayFilter = patch.displayFilter.trim().slice(0, 80);
+    if (patch.delaySeconds !== undefined) {
+      const secs = Number(patch.delaySeconds);
+      if (!Number.isFinite(secs) || secs < 10 || secs > 3600) {
+        throw Object.assign(new Error('delaySeconds must be between 10 and 3600'), { status: 400 });
+      }
+      next.delaySeconds = Math.round(secs);
+    }
+    if (typeof patch.targetMode === 'string') {
+      if (!this.getMode(patch.targetMode)) {
+        throw Object.assign(new Error(`Unknown targetMode: ${patch.targetMode}`), { status: 404 });
+      }
+      next.targetMode = patch.targetMode;
+    }
+    this.state.autoDock = next;
+    this._save();
+    return this.getAutoDockConfig();
   }
 
   setActiveMode(modeId) {

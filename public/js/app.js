@@ -59,6 +59,14 @@ const el = {
   batteryBanner: document.getElementById('battery-banner'),
   batteryDesc: document.getElementById('battery-suggest-desc'),
   btnQuickBattery: document.getElementById('btn-quick-battery'),
+  adPhaseBadge: document.getElementById('ad-phase-badge'),
+  adAcPill: document.getElementById('ad-ac-pill'),
+  adHdmiPill: document.getElementById('ad-hdmi-pill'),
+  adIdleText: document.getElementById('ad-idle-text'),
+  btnBindHdmi: document.getElementById('btn-bind-hdmi'),
+  adDelay: document.getElementById('ad-delay'),
+  adEnabled: document.getElementById('ad-enabled'),
+  adSwWrap: document.getElementById('ad-sw-wrap'),
   sysSubtitle: document.getElementById('sys-subtitle'),
   powerPill: document.getElementById('power-pill'),
   powerLabel: document.getElementById('power-label'),
@@ -233,6 +241,7 @@ function renderAll() {
   applyStaticI18n();
   renderTopbar();
   renderBatteryBanner();
+  renderAutoDockBar();
   renderTelemetry();
   renderModeSection();
   renderCategoryChips();
@@ -287,6 +296,104 @@ function renderBatteryBanner() {
       ram: formatMb(ramMb),
       vram: formatMb(vramMb),
     });
+  }
+}
+
+function formatMmSs(totalSec) {
+  const s = Math.max(0, Math.floor(Number(totalSec || 0)));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
+function renderAutoDockBar() {
+  const ad = appState.data?.autoDock;
+  if (!ad) return;
+  const cfg = ad.config || {};
+
+  el.adEnabled.checked = Boolean(cfg.enabled);
+  const delayVal = String(cfg.delaySeconds || 300);
+  if ([...el.adDelay.options].some((o) => o.value === delayVal)) {
+    el.adDelay.value = delayVal;
+  }
+
+  // Phase badge
+  let badgeText = t('adPhaseDisabled');
+  let badgeClass = 'badge-stopped';
+  if (ad.phase === 'initializing') {
+    badgeText = t('adPhaseInit');
+  } else if (ad.phase === 'waiting-hardware') {
+    badgeText = t('adPhaseWaitingHw');
+    badgeClass = 'badge-warning';
+  } else if (ad.phase === 'active-in-target') {
+    badgeText = t('adPhaseActive');
+    badgeClass = 'badge-running';
+  } else if (ad.phase === 'triggering') {
+    badgeText = t('adPhaseTriggering');
+    badgeClass = 'badge-standby';
+  } else if (ad.phase === 'countdown') {
+    badgeText = t('adPhaseCountdown', { rem: formatMmSs(ad.remainingSec) });
+    badgeClass = 'badge-standby';
+  }
+  el.adPhaseBadge.textContent = badgeText;
+  el.adPhaseBadge.className = `badge num ${badgeClass}`;
+
+  // Sensor pills
+  el.adAcPill.textContent = ad.onAc ? t('adAcOn') : t('adAcOff');
+  el.adAcPill.className = `badge ${ad.onAc ? 'badge-running' : 'badge-stopped'}`;
+
+  const rawHdmi = ad.matchedHdmi || ad.hdmiDisplays?.[0] || null;
+  if (ad.matchedHdmi) {
+    const label = appState.privacyMask ? 'HDMI-DUMMY' : ad.matchedHdmi.name || ad.matchedHdmi.mfr || 'Display';
+    el.adHdmiPill.textContent = t('adHdmiOn', { name: label });
+    el.adHdmiPill.className = 'badge badge-running';
+  } else {
+    el.adHdmiPill.textContent = t('adHdmiOff');
+    el.adHdmiPill.className = 'badge badge-stopped';
+  }
+
+  // Idle / stability progress text
+  if (cfg.enabled && ad.conditionsMet && ad.phase === 'countdown') {
+    el.adIdleText.textContent = t('adIdleLabel', {
+      elapsed: formatMmSs(ad.effectiveElapsedSec),
+      total: formatMmSs(cfg.delaySeconds || 300),
+    });
+  } else {
+    el.adIdleText.textContent = '';
+  }
+
+  // Pin / Clear HDMI dummy EDID filter button
+  if (cfg.displayFilter) {
+    const shownFilter = appState.privacyMask ? 'HDMI-ID' : cfg.displayFilter;
+    el.btnBindHdmi.hidden = false;
+    el.btnBindHdmi.textContent = t('adBoundTag', { filter: shownFilter });
+    el.btnBindHdmi.dataset.action = 'clear';
+  } else if (rawHdmi) {
+    const pinName = appState.privacyMask ? 'HDMI-DUMMY' : rawHdmi.name || rawHdmi.mfr || 'HDMI';
+    const edidToken = (rawHdmi.instance || '').match(/DISPLAY\\([^\\]+)/i)?.[1] || rawHdmi.name || rawHdmi.mfr || '';
+    el.btnBindHdmi.hidden = !edidToken;
+    el.btnBindHdmi.textContent = t('adBindCurrent', { name: pinName });
+    el.btnBindHdmi.dataset.action = 'bind';
+    el.btnBindHdmi.dataset.token = edidToken;
+  } else {
+    el.btnBindHdmi.hidden = true;
+  }
+}
+
+async function saveAutoDockPatch(patch, toastMsg = null) {
+  try {
+    const { data } = await apiFetch('/api/autodock', {
+      method: 'POST',
+      body: JSON.stringify(patch),
+    });
+    if (appState.data) {
+      appState.data.autoDock = data.autoDock;
+      appState.data.profiles = data.profiles;
+    }
+    renderAutoDockBar();
+    if (toastMsg) toast.push({ text: toastMsg, tone: 'ok' });
+  } catch (err) {
+    toast.push({ text: err.message, tone: 'err' });
   }
 }
 
@@ -952,6 +1059,36 @@ function bindEvents() {
 
   el.btnApplyMode.addEventListener('click', applySelectedMode);
 
+  // Auto-Dock controls
+  el.adSwWrap.addEventListener('pointerdown', () => el.adSwWrap.classList.add('is-press'));
+  const releaseAdSw = () => el.adSwWrap.classList.remove('is-press');
+  el.adSwWrap.addEventListener('pointerup', releaseAdSw);
+  el.adSwWrap.addEventListener('pointercancel', releaseAdSw);
+  el.adSwWrap.addEventListener('pointerleave', releaseAdSw);
+
+  el.adEnabled.addEventListener('change', () => {
+    const enabled = el.adEnabled.checked;
+    const min = Math.round(Number(el.adDelay.value || 300) / 60);
+    saveAutoDockPatch(
+      { enabled },
+      enabled ? t('adSavedOn', { min }) : t('adSavedOff'),
+    );
+  });
+
+  el.adDelay.addEventListener('change', () => {
+    const delaySeconds = Number(el.adDelay.value || 300);
+    saveAutoDockPatch({ delaySeconds }, t('adSavedOn', { min: Math.round(delaySeconds / 60) }));
+  });
+
+  el.btnBindHdmi.addEventListener('click', () => {
+    const action = el.btnBindHdmi.dataset.action;
+    if (action === 'clear') {
+      saveAutoDockPatch({ displayFilter: '' }, t('adFilterUpdated'));
+    } else if (el.btnBindHdmi.dataset.token) {
+      saveAutoDockPatch({ displayFilter: el.btnBindHdmi.dataset.token }, t('adFilterUpdated'));
+    }
+  });
+
   el.btnDeleteMode.addEventListener('click', async () => {
     try {
       const { data } = await apiFetch('/api/profiles/custom', {
@@ -1063,7 +1200,24 @@ fetchState(false).catch((err) => {
   toast.push({ text: err.message, tone: 'err', duration: 8000 });
 });
 
-// Gentle live refresh every 15s when page is visible and no dialog is open
+// Fast Auto-Dock sensor countdown poll (zero heavy probe, <1ms)
+setInterval(async () => {
+  if (document.visibilityState !== 'visible' || !appState.data) return;
+  try {
+    const { data } = await apiFetch('/api/autodock');
+    if (data.autoDock) {
+      const prevTriggered = appState.data.autoDock?.lastTriggeredAt;
+      appState.data.autoDock = data.autoDock;
+      renderAutoDockBar();
+      // If Auto-Dock just switched mode in the background, refresh full inventory
+      if (data.autoDock.lastTriggeredAt && data.autoDock.lastTriggeredAt !== prevTriggered) {
+        await fetchState(false);
+      }
+    }
+  } catch {}
+}, 5000);
+
+// Gentle full live refresh every 30s when page is visible and no dialog is open
 setInterval(() => {
   if (
     document.visibilityState === 'visible' &&
@@ -1075,4 +1229,4 @@ setInterval(() => {
   ) {
     fetchState(false).catch(() => {});
   }
-}, 15000);
+}, 30000);

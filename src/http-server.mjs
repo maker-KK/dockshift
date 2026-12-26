@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AutoDockWatcher, probeDockSensorsWindows } from './autodock.mjs';
 import { CATEGORIES } from './classifier.mjs';
 import { createDemoState } from './demo-data.mjs';
 import { ProfileStore } from './profiles.mjs';
@@ -44,6 +45,8 @@ export function createDockShiftServer({
   profileStorePath = undefined,
   persistProfiles = true,
   probeFn = null,
+  sensorFn = probeDockSensorsWindows,
+  autoDockIntervalMs = 15000,
 } = {}) {
   const isDemo = Boolean(demo || process.platform !== 'win32');
   const sessionToken = createSessionToken();
@@ -53,7 +56,7 @@ export function createDockShiftServer({
   let cachedState = isDemo ? createDemoState() : null;
   let lastProbeAt = 0;
   let activeProbe = null;
-  const PROBE_TTL_MS = 4000;
+  const PROBE_TTL_MS = 25000;
 
   async function getLatestState(force = false) {
     if (isDemo) {
@@ -79,11 +82,57 @@ export function createDockShiftServer({
     return activeProbe;
   }
 
+  async function executeModeShift(modeId, { selectedItemIds = null, autoReason = null } = {}) {
+    const state = await getLatestState(Boolean(autoReason));
+    const plan = profileStore.computeModePlan(modeId, state.items);
+    const allowedIds = Array.isArray(selectedItemIds) ? new Set(selectedItemIds) : null;
+
+    const results = [];
+    for (const step of plan.actions) {
+      if (allowedIds && !allowedIds.has(step.itemId)) continue;
+      if (autoReason && step.requiresAdmin) continue; // Auto-Dock never blocks waiting on UAC prompts
+      const item = state.items.find((it) => it.id === step.itemId);
+      if (!item) continue;
+      const r = await control.executeAction(item, step.actionType, state);
+      results.push({ ...step, ...r });
+    }
+
+    profileStore.setActiveMode(modeId);
+    if (autoReason) {
+      control.recordAudit({
+        itemId: `autodock:${modeId}`,
+        name: `Auto-Dock -> ${modeId}`,
+        action: 'auto-mode',
+        ok: true,
+        message: `${autoReason} (${results.filter((r) => r.ok).length} applied)`,
+      });
+    }
+    const refreshed = isDemo ? state : await getLatestState(true);
+    return {
+      modeId,
+      appliedCount: results.filter((r) => r.ok).length,
+      skippedOrBlockedCount: results.filter((r) => !r.ok).length,
+      results,
+      state: refreshed,
+    };
+  }
+
+  const autoDock = new AutoDockWatcher({
+    profileStore,
+    demo: isDemo,
+    sensorFn,
+    intervalMs: autoDockIntervalMs,
+    onTriggerMode: async (targetMode, { reason }) => {
+      await executeModeShift(targetMode, { autoReason: reason });
+    },
+  });
+
   function buildFullResponse(state) {
     return {
       ...state,
       categories: CATEGORIES,
       profiles: profileStore.getAll(),
+      autoDock: autoDock.getStatus(),
       auditLog: control.getAuditLog(),
       security: {
         loopbackOnly: true,
@@ -167,28 +216,30 @@ export function createDockShiftServer({
 
       if (pathname === '/api/mode/apply' && method === 'POST') {
         const body = await parseJsonBody(req);
-        const state = await getLatestState(false);
-        const plan = profileStore.computeModePlan(body.modeId, state.items);
-        const allowedIds = Array.isArray(body.selectedItemIds) ? new Set(body.selectedItemIds) : null;
-
-        const results = [];
-        for (const step of plan.actions) {
-          if (allowedIds && !allowedIds.has(step.itemId)) continue;
-          const item = state.items.find((it) => it.id === step.itemId);
-          if (!item) continue;
-          const r = await control.executeAction(item, step.actionType, state);
-          results.push({ ...step, ...r });
-        }
-
-        profileStore.setActiveMode(body.modeId);
-        const refreshed = isDemo ? state : await getLatestState(true);
-        sendJson(res, 200, {
-          modeId: body.modeId,
-          appliedCount: results.filter((r) => r.ok).length,
-          skippedOrBlockedCount: results.filter((r) => !r.ok).length,
-          results,
-          state: buildFullResponse(refreshed),
+        const outcome = await executeModeShift(body.modeId, {
+          selectedItemIds: body.selectedItemIds,
         });
+        autoDock.notifyManualModeChange();
+        sendJson(res, 200, {
+          modeId: outcome.modeId,
+          appliedCount: outcome.appliedCount,
+          skippedOrBlockedCount: outcome.skippedOrBlockedCount,
+          results: outcome.results,
+          state: buildFullResponse(outcome.state),
+        });
+        return;
+      }
+
+      if (pathname === '/api/autodock' && method === 'GET') {
+        sendJson(res, 200, { autoDock: autoDock.getStatus() });
+        return;
+      }
+
+      if (pathname === '/api/autodock' && method === 'POST') {
+        const body = await parseJsonBody(req);
+        profileStore.updateAutoDockConfig(body);
+        const status = await autoDock.tick();
+        sendJson(res, 200, { autoDock: status, profiles: profileStore.getAll() });
         return;
       }
 
@@ -265,17 +316,24 @@ export function createDockShiftServer({
     sessionToken,
     profileStore,
     control,
+    autoDock,
     listen() {
       return new Promise((resolve, reject) => {
         server.once('error', reject);
         server.listen(port, '127.0.0.1', () => {
           const addr = server.address();
           actualPort = typeof addr === 'object' && addr ? addr.port : port;
+          autoDock.start();
+          if (!isDemo) {
+            // Warm cache asynchronously so first browser load is fast
+            getLatestState(true).catch(() => {});
+          }
           resolve({ host: '127.0.0.1', port: actualPort, token: sessionToken, demo: isDemo });
         });
       });
     },
     close() {
+      autoDock.stop();
       return new Promise((resolve) => server.close(resolve));
     },
   };
