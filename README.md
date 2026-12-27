@@ -128,3 +128,9 @@ dockshift/
 
 - Released under the [MIT License](./LICENSE).
 - Interactive UI patterns adapted from [Lucian UX/UI Prompt](https://lucianlabs.dev/uxui-prompt/) (`#039` sliding pill tabs, `#433` squishy toggle switch, `#435` stacked toast notifications, `#472` interactive segmented memory meter), used under MIT License (c) 2026 Seokwoooo.
+
+## Support
+
+If this project saved you time or helped your workflow, consider buying me a coffee!
+
+<a href="https://buymeacoffee.com/ssoka" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="45"></a>
