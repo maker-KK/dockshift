@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DEFAULT_ALERT_THRESHOLDS } from './alerts.mjs';
 
 /**
- * Built-in hybrid laptop/home-server mode presets + custom user profile store.
- * Stored strictly in the user's local home directory (~/.dockshift/profiles.json),
- * never inside the git repository.
+ * Built-in hybrid laptop/home-server mode presets + custom user profile store
+ * + Auto-Dock, Watchdog, Desktop Notification & Alert Threshold settings.
+ * Stored strictly in ~/.dockshift/profiles.json, never inside the git repository.
  */
 
 export const BUILTIN_MODES = [
@@ -51,6 +52,52 @@ export const DEFAULT_AUTODOCK = {
   targetMode: 'home-server',
 };
 
+export const DEFAULT_WATCHDOG = {
+  autoHealEnabled: false,
+  watchedItemIds: [],
+  desktopNotifyEnabled: false,
+  notifyMinSeverity: 'critical',
+  maxRestartsPerWindow: 3,
+  windowMs: 900000,
+};
+
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const MAX_CUSTOM_MODES = 20;
+const MAX_OVERRIDES_PER_MODE = 500;
+const MAX_ITEM_ID_LEN = 200;
+
+function isSafeKey(k) {
+  return typeof k === 'string' && k.trim().length > 0 && k.length <= MAX_ITEM_ID_LEN && !FORBIDDEN_KEYS.has(k);
+}
+
+function sanitizeOverrides(rawOverrides) {
+  const clean = Object.create(null);
+  if (!rawOverrides || typeof rawOverrides !== 'object' || Array.isArray(rawOverrides)) {
+    return {};
+  }
+  let count = 0;
+  for (const [k, v] of Object.entries(rawOverrides)) {
+    if (!isSafeKey(k) || typeof v !== 'boolean') continue;
+    clean[k] = v;
+    count++;
+    if (count >= MAX_OVERRIDES_PER_MODE) break;
+  }
+  return { ...clean };
+}
+
+function sanitizeThresholds(rawThresholds) {
+  const base = structuredClone(DEFAULT_ALERT_THRESHOLDS);
+  if (!rawThresholds || typeof rawThresholds !== 'object' || Array.isArray(rawThresholds)) return base;
+  for (const key of Object.keys(base)) {
+    if (!Object.prototype.hasOwnProperty.call(rawThresholds, key)) continue;
+    const val = Number(rawThresholds[key]);
+    if (Number.isFinite(val) && val > 0 && val <= 100000) {
+      base[key] = val;
+    }
+  }
+  return base;
+}
+
 export function defaultProfileStorePath() {
   return path.join(os.homedir(), '.dockshift', 'profiles.json');
 }
@@ -63,6 +110,10 @@ export class ProfileStore {
       activeMode: 'home-server',
       autoSuggestBattery: true,
       autoDock: structuredClone(DEFAULT_AUTODOCK),
+      watchdog: structuredClone(DEFAULT_WATCHDOG),
+      alertThresholds: structuredClone(DEFAULT_ALERT_THRESHOLDS),
+      dismissedAlertIds: [],
+      userPausedIds: [],
       modes: structuredClone(BUILTIN_MODES),
     };
     if (this.persist) {
@@ -93,23 +144,49 @@ export class ProfileStore {
             targetMode: typeof raw.autoDock.targetMode === 'string' ? raw.autoDock.targetMode : 'home-server',
           };
         }
+        if (raw.watchdog && typeof raw.watchdog === 'object') {
+          this.state.watchdog = {
+            ...structuredClone(DEFAULT_WATCHDOG),
+            autoHealEnabled: Boolean(raw.watchdog.autoHealEnabled),
+            watchedItemIds: Array.isArray(raw.watchdog.watchedItemIds)
+              ? [...new Set(raw.watchdog.watchedItemIds.filter((id) => isSafeKey(id)).slice(0, 60))]
+              : [],
+            desktopNotifyEnabled: Boolean(raw.watchdog.desktopNotifyEnabled),
+            notifyMinSeverity: ['info', 'warning', 'critical'].includes(raw.watchdog.notifyMinSeverity)
+              ? raw.watchdog.notifyMinSeverity
+              : 'critical',
+            maxRestartsPerWindow: Math.min(10, Math.max(1, Number(raw.watchdog.maxRestartsPerWindow || 3))),
+            windowMs: Math.min(3600000, Math.max(60000, Number(raw.watchdog.windowMs || 900000))),
+          };
+        }
+        if (raw.alertThresholds && typeof raw.alertThresholds === 'object') {
+          this.state.alertThresholds = sanitizeThresholds(raw.alertThresholds);
+        }
+        if (Array.isArray(raw.dismissedAlertIds)) {
+          this.state.dismissedAlertIds = [...new Set(raw.dismissedAlertIds.filter((id) => isSafeKey(id)))].slice(-100);
+        }
+        if (Array.isArray(raw.userPausedIds)) {
+          this.state.userPausedIds = [...new Set(raw.userPausedIds.filter((id) => isSafeKey(id)))].slice(-200);
+        }
         if (Array.isArray(raw.modes)) {
           const byId = new Map(BUILTIN_MODES.map((m) => [m.id, structuredClone(m)]));
+          let customCount = 0;
           for (const saved of raw.modes) {
-            if (!saved || typeof saved.id !== 'string') continue;
+            if (!saved || !isSafeKey(saved.id)) continue;
             if (byId.has(saved.id)) {
               const base = byId.get(saved.id);
-              base.overrides = saved.overrides && typeof saved.overrides === 'object' ? saved.overrides : {};
-            } else {
+              base.overrides = sanitizeOverrides(saved.overrides);
+            } else if (customCount < MAX_CUSTOM_MODES) {
+              customCount++;
               byId.set(saved.id, {
                 id: saved.id,
                 builtin: false,
-                icon: saved.icon || 'spark',
+                icon: typeof saved.icon === 'string' ? saved.icon.slice(0, 24) : 'spark',
                 nameKo: String(saved.nameKo || saved.nameEn || saved.id).slice(0, 40),
                 nameEn: String(saved.nameEn || saved.nameKo || saved.id).slice(0, 40),
                 descKo: String(saved.descKo || '').slice(0, 140),
                 descEn: String(saved.descEn || '').slice(0, 140),
-                overrides: saved.overrides && typeof saved.overrides === 'object' ? saved.overrides : {},
+                overrides: sanitizeOverrides(saved.overrides),
               });
             }
           }
@@ -124,10 +201,19 @@ export class ProfileStore {
   _save() {
     if (!this.persist) return;
     const dir = path.dirname(this.filePath);
-    fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     const tmp = `${this.filePath}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf8');
-    fs.renameSync(tmp, this.filePath);
+    fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), { encoding: 'utf8', mode: 0o600 });
+    try {
+      fs.renameSync(tmp, this.filePath);
+    } catch (err) {
+      try {
+        if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+      } catch {
+        // ignore cleanup failure
+      }
+      throw err;
+    }
   }
 
   getAll() {
@@ -140,6 +226,86 @@ export class ProfileStore {
 
   getAutoDockConfig() {
     return structuredClone(this.state.autoDock || DEFAULT_AUTODOCK);
+  }
+
+  getWatchdogConfig() {
+    return structuredClone(this.state.watchdog || DEFAULT_WATCHDOG);
+  }
+
+  getAlertThresholds() {
+    return structuredClone(this.state.alertThresholds || DEFAULT_ALERT_THRESHOLDS);
+  }
+
+  getDismissedAlertIds() {
+    return [...(this.state.dismissedAlertIds || [])];
+  }
+
+  getUserPausedIds() {
+    return [...(this.state.userPausedIds || [])];
+  }
+
+  setUserPaused(itemId, paused) {
+    if (!isSafeKey(itemId)) return this.getUserPausedIds();
+    const set = new Set(this.state.userPausedIds || []);
+    if (paused) set.add(itemId);
+    else set.delete(itemId);
+    this.state.userPausedIds = [...set].slice(-200);
+    this._save();
+    return this.getUserPausedIds();
+  }
+
+  dismissAlert(alertId) {
+    if (typeof alertId !== 'string' || !alertId.trim()) {
+      throw Object.assign(new Error('Invalid alertId'), { status: 400 });
+    }
+    const set = new Set(this.state.dismissedAlertIds || []);
+    set.add(alertId.trim().slice(0, 160));
+    this.state.dismissedAlertIds = [...set].slice(-100);
+    this._save();
+    return this.getDismissedAlertIds();
+  }
+
+  clearDismissedAlerts() {
+    this.state.dismissedAlertIds = [];
+    this._save();
+    return [];
+  }
+
+  updateWatchdogConfig(patch = {}) {
+    const cur = this.getWatchdogConfig();
+    const next = { ...cur };
+    if (typeof patch.autoHealEnabled === 'boolean') next.autoHealEnabled = patch.autoHealEnabled;
+    if (typeof patch.desktopNotifyEnabled === 'boolean') next.desktopNotifyEnabled = patch.desktopNotifyEnabled;
+    if (typeof patch.notifyMinSeverity === 'string') {
+      if (!['info', 'warning', 'critical'].includes(patch.notifyMinSeverity)) {
+        throw Object.assign(new Error('Invalid notifyMinSeverity'), { status: 400 });
+      }
+      next.notifyMinSeverity = patch.notifyMinSeverity;
+    }
+    if (Array.isArray(patch.watchedItemIds)) {
+      next.watchedItemIds = [...new Set(patch.watchedItemIds.filter((id) => isSafeKey(id)).slice(0, 60))];
+    }
+    if (patch.toggleItemId !== undefined) {
+      if (!isSafeKey(patch.toggleItemId)) {
+        throw Object.assign(new Error('Invalid toggleItemId'), { status: 400 });
+      }
+      const set = new Set(next.watchedItemIds);
+      if (patch.watched === false) set.delete(patch.toggleItemId);
+      else if (patch.watched === true) set.add(patch.toggleItemId);
+      else if (set.has(patch.toggleItemId)) set.delete(patch.toggleItemId);
+      else set.add(patch.toggleItemId);
+      next.watchedItemIds = [...set].slice(0, 60);
+    }
+    if (patch.maxRestartsPerWindow !== undefined) {
+      const n = Number(patch.maxRestartsPerWindow);
+      if (!Number.isFinite(n) || n < 1 || n > 10) {
+        throw Object.assign(new Error('maxRestartsPerWindow must be between 1 and 10'), { status: 400 });
+      }
+      next.maxRestartsPerWindow = Math.round(n);
+    }
+    this.state.watchdog = next;
+    this._save();
+    return this.getWatchdogConfig();
   }
 
   updateAutoDockConfig(patch = {}) {
@@ -182,12 +348,15 @@ export class ProfileStore {
     if (!mode) {
       throw Object.assign(new Error(`Unknown mode: ${modeId}`), { status: 404 });
     }
-    if (typeof itemId !== 'string' || !itemId.trim()) {
+    if (!isSafeKey(itemId)) {
       throw Object.assign(new Error('Invalid itemId'), { status: 400 });
     }
     if (desiredEnabled === null) {
       delete mode.overrides[itemId];
     } else {
+      if (!Object.prototype.hasOwnProperty.call(mode.overrides, itemId) && Object.keys(mode.overrides).length >= MAX_OVERRIDES_PER_MODE) {
+        throw Object.assign(new Error(`Override limit exceeded (${MAX_OVERRIDES_PER_MODE})`), { status: 400 });
+      }
       mode.overrides[itemId] = Boolean(desiredEnabled);
     }
     this._save();
@@ -195,19 +364,24 @@ export class ProfileStore {
   }
 
   saveCustomMode({ id, nameKo, nameEn, descKo, descEn, overrides = {} }) {
+    const cleanOverrides = sanitizeOverrides(overrides);
     const slug =
-      (id && /^[a-z0-9-]{2,32}$/.test(id) ? id : null) ||
+      (id && isSafeKey(id) && /^[a-z0-9-]{2,32}$/.test(id) ? id : null) ||
       `custom-${Date.now().toString(36)}`;
     const existing = this.getMode(slug);
     if (existing && existing.builtin) {
-      existing.overrides = { ...existing.overrides, ...overrides };
+      existing.overrides = sanitizeOverrides({ ...existing.overrides, ...cleanOverrides });
     } else if (existing) {
       existing.nameKo = String(nameKo || existing.nameKo).slice(0, 40);
       existing.nameEn = String(nameEn || existing.nameEn).slice(0, 40);
       existing.descKo = String(descKo ?? existing.descKo).slice(0, 140);
       existing.descEn = String(descEn ?? existing.descEn).slice(0, 140);
-      existing.overrides = { ...overrides };
+      existing.overrides = cleanOverrides;
     } else {
+      const customCount = this.state.modes.filter((m) => !m.builtin).length;
+      if (customCount >= MAX_CUSTOM_MODES) {
+        throw Object.assign(new Error(`Custom mode limit exceeded (${MAX_CUSTOM_MODES})`), { status: 400 });
+      }
       this.state.modes.push({
         id: slug,
         builtin: false,
@@ -216,7 +390,7 @@ export class ProfileStore {
         nameEn: String(nameEn || nameKo || 'Custom Mode').slice(0, 40),
         descKo: String(descKo || '사용자 지정 백그라운드 서비스 프리셋').slice(0, 140),
         descEn: String(descEn || 'Custom background service preset').slice(0, 140),
-        overrides: { ...overrides },
+        overrides: cleanOverrides,
       });
     }
     this._save();
@@ -235,15 +409,13 @@ export class ProfileStore {
     if (this.state.activeMode === modeId) {
       this.state.activeMode = 'home-server';
     }
+    if (this.state.autoDock?.targetMode === modeId) {
+      this.state.autoDock.targetMode = 'home-server';
+    }
     this._save();
     return this.getAll();
   }
 
-  /**
-   * Computes a completely transparent diff plan before applying any mode.
-   * Tells the user every single item that will stop/unload/disable or start/enable,
-   * plus estimated RAM & VRAM freed.
-   */
   computeModePlan(modeId, items) {
     const mode = this.getMode(modeId);
     if (!mode) {
@@ -262,17 +434,21 @@ export class ProfileStore {
         ? Boolean(mode.overrides[item.id])
         : Boolean(item.recommendedModes?.[modeId] ?? true);
 
-      const currentlyActive = item.isActive;
+      let currentlyActive = item.isActive;
+      if (!desired && item.isActive) {
+        if (item.supportsUnload && !item.modelLoaded) currentlyActive = false;
+        if (item.supportsSleepWake && item.gatewayState === 'sleeping') currentlyActive = false;
+      }
       if (desired === currentlyActive) continue;
 
       let actionType = desired ? 'enable' : 'disable';
       if (!desired && item.supportsUnload && item.vramMb > 0) {
         actionType = 'unload';
+      } else if (!desired && item.supportsSleepWake && item.gatewayState === 'running') {
+        actionType = 'sleep';
       } else if (item.sourceType === 'wsl') {
         actionType = desired ? 'start' : 'shutdown';
-      } else if (item.sourceType === 'listener') {
-        actionType = desired ? 'start' : 'stop';
-      } else if (item.sourceType === 'service') {
+      } else if (item.sourceType === 'listener' || item.sourceType === 'service') {
         actionType = desired ? 'start' : 'stop';
       }
 
@@ -289,7 +465,7 @@ export class ProfileStore {
         currentActive: currentlyActive,
         desiredActive: desired,
         actionType,
-        requiresAdmin: Boolean(item.requiresAdmin && actionType !== 'unload'),
+        requiresAdmin: Boolean(item.requiresAdmin && actionType !== 'unload' && actionType !== 'sleep'),
         ramMb: Number(item.ramMb || 0),
         vramMb: Number(item.vramMb || 0),
       });

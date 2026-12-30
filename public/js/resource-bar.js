@@ -6,6 +6,15 @@
 
 const SEGMENT_ORDER = ['ai-llm', 'virtualization', 'dev-bridge', 'desktop-tray', 'os-other', 'free'];
 
+function esc(str) {
+  return String(str ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 function formatGb(gb) {
   if (gb < 0.1 && gb > 0) return `${Math.round(gb * 1024)} MB`;
   return `${gb.toFixed(1)} GB`;
@@ -26,7 +35,7 @@ export function createResourceBar(hostEl, { onSelectCategory = null } = {}) {
     if (si && key) {
       const seg = lastSegments.find((s) => s.key === key);
       if (seg) {
-        si.innerHTML = `<i style="background:var(${seg.colorVar})"></i><span>${seg.label}</span><b>${formatGb(seg.gb)}</b><em>(${seg.pct}%)</em>`;
+        si.innerHTML = `<i style="background:var(${esc(seg.colorVar)})"></i><span>${esc(seg.label)}</span><b>${esc(formatGb(seg.gb))}</b><em>(${esc(seg.pct)}%)</em>`;
       }
     }
   }
@@ -87,21 +96,21 @@ export function createResourceBar(hostEl, { onSelectCategory = null } = {}) {
       .filter((s) => s.key === 'free' || s.gb > 0.04)
       .map((s) => {
         const w = s.key === 'free' ? '' : `style="--u472-w:${Math.max(2.2, (s.gb / totalGb) * 100).toFixed(2)}%"`;
-        return `<span class="u472-s" data-k="${s.key}" ${w} tabindex="0" role="button" aria-label="${s.label}: ${formatGb(s.gb)}"></span>`;
+        return `<span class="u472-s" data-k="${esc(s.key)}" ${w} tabindex="0" role="button" aria-label="${esc(s.label)}: ${esc(formatGb(s.gb))}"></span>`;
       })
       .join('');
 
     const legendHtml = lastSegments
       .map(
         (s) =>
-          `<li><button type="button" data-k="${s.key}"><i></i><span>${s.label}</span><span class="num" style="color:var(--ink-3)">${formatGb(s.gb)}</span></button></li>`,
+          `<li><button type="button" data-k="${esc(s.key)}"><i></i><span>${esc(s.label)}</span><span class="num" style="color:var(--ink-3)">${esc(formatGb(s.gb))}</span></button></li>`,
       )
       .join('');
 
     hostEl.innerHTML = `
       <div class="u472-c">
         <div class="u472-hd">
-          <span class="u472-title">${t('meterTitle')}</span>
+          <span class="u472-title">${esc(t('meterTitle'))}</span>
           <div class="u472-sw">
             <span class="u472-us"><b>${usedGb.toFixed(1)} GB</b> / ${totalGb.toFixed(1)} GB</span>
             <span class="u472-si" aria-live="polite"></span>

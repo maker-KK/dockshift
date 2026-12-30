@@ -13,27 +13,31 @@ import { runPowerShell } from './windows-probe.mjs';
 const SENSOR_SCRIPT = `
 $ErrorActionPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
-Add-Type -Namespace DockShiftNative -Name Input -MemberDefinition @'
+if (-not ('DockShiftNative.IdleHelper' -as [type])) {
+Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
-[StructLayout(LayoutKind.Sequential)]
-public struct LASTINPUTINFO {
-  public uint cbSize;
-  public uint dwTime;
-}
-public static class IdleHelper {
-  [DllImport("user32.dll")]
-  private static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
-  public static double GetIdleSeconds() {
-    LASTINPUTINFO info = new LASTINPUTINFO();
-    info.cbSize = (uint)Marshal.SizeOf(info);
-    if (!GetLastInputInfo(ref info)) return 0;
-    uint tick = unchecked((uint)Environment.TickCount);
-    uint diff = unchecked(tick - info.dwTime);
-    return Math.Round(diff / 1000.0, 1);
+namespace DockShiftNative {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct LASTINPUTINFO {
+    public uint cbSize;
+    public uint dwTime;
+  }
+  public static class IdleHelper {
+    [DllImport("user32.dll")]
+    private static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+    public static double GetIdleSeconds() {
+      LASTINPUTINFO info = new LASTINPUTINFO();
+      info.cbSize = (uint)Marshal.SizeOf(info);
+      if (!GetLastInputInfo(ref info)) return 0;
+      uint tick = unchecked((uint)Environment.TickCount);
+      uint diff = unchecked(tick - info.dwTime);
+      return Math.Round(diff / 1000.0, 1);
+    }
   }
 }
 '@
+}
 
 $ps = [System.Windows.Forms.SystemInformation]::PowerStatus
 $onAc = ($ps.PowerLineStatus -eq [System.Windows.Forms.PowerLineStatus]::Online)

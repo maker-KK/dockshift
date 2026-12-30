@@ -60,4 +60,60 @@ describe('ProfileStore & transparent mode diff planning', () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('rejects prototype keys, persists userPausedIds, resets targetMode on delete, and skips unloaded AI items', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dockshift-hard-'));
+    const storePath = path.join(tmpDir, 'profiles.json');
+    try {
+      const store = new ProfileStore(storePath, { persist: true });
+      assert.throws(() => store.setItemOverride('on-the-go', '__proto__', true), /Invalid itemId/i);
+      assert.throws(() => store.setItemOverride('on-the-go', 'constructor', true), /Invalid itemId/i);
+
+      const custom = store.saveCustomMode({
+        nameKo: '서버A',
+        nameEn: 'ServerA',
+        overrides: { __proto__: false, constructor: false, 'task:Valid': false },
+      });
+      assert.equal(Object.hasOwn(custom.overrides, 'constructor'), false);
+      assert.equal(custom.overrides['task:Valid'], false);
+
+      store.updateAutoDockConfig({ targetMode: custom.id });
+      store.deleteCustomMode(custom.id);
+      assert.equal(store.getAutoDockConfig().targetMode, 'home-server');
+
+      store.setUserPaused('task:PausedOne', true);
+      const reloaded = new ProfileStore(storePath, { persist: true });
+      assert.deepEqual(reloaded.getUserPausedIds(), ['task:PausedOne']);
+
+      const plan = reloaded.computeModePlan('on-the-go', [
+        {
+          id: 'task:StandbyBasalt',
+          displayName: 'Standby Basalt',
+          category: 'ai-llm',
+          sourceType: 'task',
+          isActive: true,
+          supportsUnload: true,
+          modelLoaded: false,
+          vramMb: 0,
+          ramMb: 100,
+          recommendedModes: { 'on-the-go': false },
+        },
+        {
+          id: 'task:SleepingGw',
+          displayName: 'Sleeping GW',
+          category: 'ai-llm',
+          sourceType: 'task',
+          isActive: true,
+          supportsSleepWake: true,
+          gatewayState: 'sleeping',
+          vramMb: 0,
+          ramMb: 40,
+          recommendedModes: { 'on-the-go': false },
+        },
+      ]);
+      assert.equal(plan.actions.length, 0, 'already unloaded/sleeping AI items must not trigger admin disable');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

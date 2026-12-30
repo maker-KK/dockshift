@@ -1,7 +1,7 @@
 {
   "name": "dockshift",
-  "version": "1.0.0",
-  "description": "Translucent glassmorphic background service control deck for hybrid laptop / home-server Windows PCs.",
+  "version": "2.0.0",
+  "description": "Translucent glassmorphic real-time system observability & background service control deck for hybrid laptop / home-server Windows PCs.",
   "type": "module",
   "license": "MIT",
   "engines": {

@@ -54,6 +54,7 @@
     font-size: 0.875rem;
     font-weight: 560;
     white-space: nowrap;
+    text-decoration: none;
     border: 1px solid var(--glass-border);
     background: var(--glass-2);
     color: var(--ink-1);

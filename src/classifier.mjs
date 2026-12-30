@@ -1,5 +1,5 @@
 /**
- * Generic auto-classification, deduplication, and safety rules
+ * Generic auto-classification, deduplication, secret redaction, and safety rules
  * for Windows background tasks, startup apps, services, and port listeners.
  * Contains zero user-specific identifiers, paths, or IPs.
  */
@@ -21,13 +21,14 @@ const PROTECTED_PATTERNS = [
   /^surfaceexperienceservice/i,
   /^nvcontainerlocalsystem$/i,
   /^sshd$/i,
+  /^dockshift-autoserver-daemon$/i,
 ];
 
 const CATEGORY_RULES = [
   {
     id: 'ai-llm',
     match:
-      /basalt|llama-server|llamacpp|ollama|vllm|lmstudio|comfyui|whisper|voice|tts|stt|embedding|qwen|mistral|vlm|inference|ai-model|local-llm|router-api|llm/i,
+      /basalt|llama-server|llamacpp|llama|ollama|vllm|lmstudio|comfyui|whisper|voice|voicebox|tts|stt|asr|transcribe|cohere|embedding|gguf|qwen|glimmer|strata|mistral|vlm|npu|tensor|onnx|inference|ai-model|local-llm|router-api|llm/i,
   },
   {
     id: 'virtualization',
@@ -36,7 +37,7 @@ const CATEGORY_RULES = [
   {
     id: 'dev-bridge',
     match:
-      /uvicorn|fastapi|bridge|hub|proxy|gateway|memory|mcp|sshd|tailscale|cloudflared|ngrok|caddy|nginx|node\.exe|pythonw?\.exe|worker|radar|mirror|remote|bot|daemon|codex|cowork|claude/i,
+      /uvicorn|fastapi|bridge|hub|proxy|gateway|memory|agentmem|focushub|byom|quant|desk|orbit|transgen|agy|dockshift|opencli|mcp|sshd|tailscale|cloudflared|ngrok|caddy|nginx|node\.exe|pythonw?\.exe|worker|radar|mirror|remote|bot|daemon|codex|cowork|claude/i,
   },
   {
     id: 'security-system',
@@ -77,7 +78,6 @@ export function isProtectedItem(item) {
 }
 
 export function estimateMobilityImpact(item) {
-  // High: local LLM / GPU / WSL / heavy Electron apps / Keep-Awake
   const text = `${item.name} ${item.command || ''} ${item.category}`.toLowerCase();
   const ram = Number(item.ramMb || 0);
   const vram = Number(item.vramMb || 0);
@@ -95,8 +95,6 @@ export function estimateMobilityImpact(item) {
 }
 
 export function recommendModeDefaults(item) {
-  // Suggests whether an item should be ON in each built-in mode
-  // Returns { 'home-server': bool, focus: bool, 'on-the-go': bool }
   if (item.protected) {
     return { 'home-server': true, focus: true, 'on-the-go': true };
   }
@@ -108,7 +106,6 @@ export function recommendModeDefaults(item) {
     return { 'home-server': false, focus: false, 'on-the-go': false };
   }
 
-  // Always helpful core connectivity/remote when docked
   if (/tailscale|mirror|sshd|remote.?display/i.test(text)) {
     return { 'home-server': true, focus: true, 'on-the-go': true };
   }
@@ -126,7 +123,7 @@ export function recommendModeDefaults(item) {
   }
 
   if (item.category === 'dev-bridge') {
-    const essentialDev = /memory|bridge|sync|mcp/i.test(text);
+    const essentialDev = /memory|agentmem|focushub|bridge|sync|mcp/i.test(text);
     return { 'home-server': true, focus: essentialDev, 'on-the-go': false };
   }
 
@@ -142,7 +139,6 @@ export function recommendModeDefaults(item) {
     return { 'home-server': true, focus: true, 'on-the-go': false };
   }
 
-  // security-system: leave as-is unless explicitly banking/updater bloat
   const optionalSecurityBloat = /nprotect|nossvc|wizvera|wpmsvc|delfino|updater|platformexperiences/i.test(text);
   if (optionalSecurityBloat) {
     return { 'home-server': false, focus: false, 'on-the-go': false };
@@ -151,11 +147,39 @@ export function recommendModeDefaults(item) {
   return { 'home-server': true, focus: true, 'on-the-go': true };
 }
 
-export function sanitizePathForPrivacy(text) {
+export function redactSecrets(text) {
   if (typeof text !== 'string') return text;
   return text
+    .replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/gi, '[REDACTED_KEY]')
+    .replace(/\b(Bearer\s+|Basic\s+)[A-Za-z0-9._~+/=-]{8,}/gi, '$1[REDACTED]')
+    .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\b/g, '[REDACTED_JWT]')
+    .replace(/\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z\-_]{24,}|hf_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{16,}|(?:AKIA|ASIA)[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{16,})\b/g, '[REDACTED]')
+    .replace(/\b([a-f0-9]{32,})\b/gi, '[REDACTED_HEX]')
+    .replace(/([?&](?:sig|signature|token|auth|api[_-]?key|key)=)[^&\s"']+/gi, '$1[REDACTED]')
+    .replace(/((?:api[_-]?key|token|secret|password|authorization)\s*[:=]\s*["']?)[^\s"',;]{8,}/gi, '$1[REDACTED]');
+}
+
+function escapeRegExp(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function sanitizePathForPrivacy(text, { hostname = '', username = '' } = {}) {
+  if (typeof text !== 'string') return text;
+  let out = redactSecrets(text)
     .replace(/([A-Za-z]:\\Users\\)([^\\/\s"']+)/g, '$1<user>')
     .replace(/(\/Users\/|\/home\/)([^/\s"']+)/g, '$1<user>')
-    .replace(/\b100\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/g, '100.x.x.x')
+    .replace(/\b100\.(?:[6-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b/g, '100.x.x.x')
+    .replace(/\b192\.168\.\d{1,3}\.\d{1,3}\b/g, '192.168.x.x')
+    .replace(/\b10\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/g, '10.x.x.x')
+    .replace(/\b172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}\b/g, '172.x.x.x')
+    .replace(/\b(?:fd7a|fc00|fd[0-9a-f]{2}|fe80):[0-9a-f:]+\b/gi, '<private-ipv6>')
     .replace(/\b[a-z0-9-]+\.tail[a-z0-9]+\.ts\.net\b/gi, '<private-mesh>');
+
+  if (hostname && hostname.length >= 3 && !/^(localhost|hybrid-laptop-01)$/i.test(hostname)) {
+    out = out.replace(new RegExp(`\\b${escapeRegExp(hostname)}\\b`, 'gi'), '<host>');
+  }
+  if (username && username.length >= 3 && !/^(user|admin|guest|system)$/i.test(username)) {
+    out = out.replace(new RegExp(`\\b${escapeRegExp(username)}\\b`, 'gi'), '<user>');
+  }
+  return out;
 }

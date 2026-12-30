@@ -6,6 +6,7 @@ import {
   isAllowedOrigin,
   verifySessionToken,
 } from '../src/security.mjs';
+import { ControlEngine, psSingleQuote } from '../src/windows-control.mjs';
 
 describe('DockShift localhost security primitives', () => {
   it('generates 64-char hex CSPRNG session tokens', () => {
@@ -55,5 +56,19 @@ describe('DockShift localhost security primitives', () => {
     assert.equal(verifySessionToken(tok.slice(0, -1) + (tok.endsWith('0') ? '1' : '0'), tok), false);
     assert.equal(verifySessionToken('', tok), false);
     assert.equal(verifySessionToken(undefined, tok), false);
+  });
+
+  it('escapes ASCII and Unicode smart quotes in psSingleQuote and guards all destructive actions on protected items', async () => {
+    assert.equal(psSingleQuote("O'Brien\u2018test\u2019x"), "'O''Brien\u2018\u2018test\u2019\u2019x'");
+    const ctrl = new ControlEngine({ demo: true, persistAudit: false });
+    for (const act of ['stop', 'disable', 'shutdown', 'restart', 'unload', 'sleep']) {
+      const r = await ctrl.executeAction(
+        { id: 'service:Tailscale', displayName: 'Tailscale', protected: true },
+        act,
+        null,
+      );
+      assert.equal(r.ok, false);
+      assert.equal(r.code, 'PROTECTED');
+    }
   });
 });

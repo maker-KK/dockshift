@@ -4,11 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
+  <meta name="text-scale" content="scale">
   <meta name="dockshift-token" content="__DOCKSHIFT_TOKEN__">
-  <meta name="description" content="Translucent glassmorphic background service control deck for hybrid laptop and home-server Windows PCs.">
-  <title>DockShift: Hybrid Laptop &amp; Home-Server Service Deck</title>
+  <meta name="description" content="Translucent glassmorphic background service control deck and real-time system observability console for hybrid laptop and home-server Windows PCs.">
+  <title>DockShift v2: System Control &amp; Observability Deck</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/favicon.svg">
+  <meta name="theme-color" content="#38718f">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/components.css">
@@ -33,6 +37,7 @@
           <div class="host-sub">
             <span id="host-name">Loading…</span>
             <span id="live-badge" class="badge badge-standby">LIVE</span>
+            <span id="sse-badge" class="badge badge-stopped" title="Real-time telemetry stream">POLL</span>
           </div>
         </div>
       </div>
@@ -66,7 +71,33 @@
       </div>
     </header>
 
-    <!-- Battery Auto-Suggestion Banner (shown only on Battery when in Home-Server mode) -->
+    <!-- Primary Console View Navigation Tabs -->
+    <nav class="view-tabs-strip glass-strip" aria-label="Dashboard Sections">
+      <div id="view-tablist" class="view-tablist" role="tablist" aria-label="관제 뷰">
+        <button type="button" class="view-tab" id="tab-overview" role="tab" aria-selected="true" aria-controls="panel-overview" data-view="overview" tabindex="0">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg>
+          <span data-i18n="tabOverview">개요 · 관제</span>
+          <span id="nav-alert-count" class="tab-badge" hidden>0</span>
+        </button>
+        <button type="button" class="view-tab" id="tab-services" role="tab" aria-selected="false" aria-controls="panel-services" data-view="services" tabindex="-1">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"></rect><rect x="3" y="14" width="18" height="6" rx="1.5"></rect></svg>
+          <span data-i18n="tabServices">서비스 제어</span>
+          <span id="nav-svc-count" class="tab-count num">0</span>
+        </button>
+        <button type="button" class="view-tab" id="tab-ai-gpu" role="tab" aria-selected="false" aria-controls="panel-ai-gpu" data-view="ai-gpu" tabindex="-1">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M6.3 6.3l2.1 2.1m7.2 7.2 2.1 2.1M17.7 6.3l-2.1 2.1M8.4 15.6l-2.1 2.1"></path><circle cx="12" cy="12" r="4"></circle></svg>
+          <span data-i18n="tabAiGpu">AI · GPU · WSL</span>
+          <span id="nav-ai-count" class="tab-count num">0</span>
+        </button>
+        <button type="button" class="view-tab" id="tab-network" role="tab" aria-selected="false" aria-controls="panel-network" data-view="network" tabindex="-1">
+          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"></circle><circle cx="5" cy="19" r="2.5"></circle><circle cx="19" cy="19" r="2.5"></circle><path d="M10.8 7.2 6.2 16.8M13.2 7.2l4.6 9.6M7.5 19h9"></path></svg>
+          <span data-i18n="tabNetwork">네트워크 · 워치독</span>
+          <span id="nav-net-badge" class="tab-badge warn" hidden>0</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Battery Auto-Suggestion Banner -->
     <section id="battery-banner" class="battery-banner" hidden aria-live="polite">
       <div>
         <strong data-i18n="batterySuggestTitle">배터리 전원으로 전환되었습니다</strong>
@@ -75,155 +106,271 @@
       <button type="button" id="btn-quick-battery" class="btn btn-primary btn-sm" data-i18n="switchToBattery">외출 모드 미리보기</button>
     </section>
 
-    <!-- Auto-Dock Sensor & 5-Min Idle Trigger Strip -->
-    <section id="autodock-bar" class="glass-strip autodock-bar" aria-label="Auto-Dock Server Mode">
-      <div class="autodock-left">
-        <span class="autodock-icon" aria-hidden="true">
-          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><circle cx="12" cy="19.5" r="1"></circle><rect x="2" y="3" width="20" height="7" rx="2"></rect></svg>
-        </span>
-        <div class="autodock-text">
-          <div class="autodock-title-row">
-            <strong data-i18n="autoDockTitle">자동 홈서버 전환</strong>
-            <span id="ad-phase-badge" class="badge badge-stopped">--</span>
+    <!-- ================================================================ -->
+    <!-- PANEL 1: OVERVIEW & REAL-TIME OBSERVABILITY                      -->
+    <!-- ================================================================ -->
+    <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0">
+      <div class="panel-stack">
+        <!-- Proactive Alert Center -->
+        <section id="alert-center" class="glass-panel alert-center" hidden aria-live="polite">
+          <div class="alert-center-head">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="alert-dot" aria-hidden="true"></span>
+              <h2 style="font-size:0.96rem;" data-i18n="alertCenterTitle">능동 이상 탐지 경보</h2>
+              <span id="alert-summary-chips" style="display:flex;gap:6px;flex-wrap:wrap;"></span>
+            </div>
+            <button type="button" id="btn-restore-alerts" class="btn btn-ghost btn-sm" hidden data-i18n="restoreAlerts">숨긴 경보 보기</button>
           </div>
-          <div id="ad-sensor-row" class="autodock-sensors">
-            <span id="ad-ac-pill" class="badge badge-stopped">AC --</span>
-            <span id="ad-hdmi-pill" class="badge badge-stopped">HDMI --</span>
-            <span id="ad-idle-text" class="num" style="font-size:0.78rem;color:var(--ink-3);"></span>
+          <div id="alert-list" class="alert-list"></div>
+        </section>
+
+        <!-- Real-Time 3s SVG Sparklines Grid -->
+        <section id="sparkline-grid" class="sparkline-grid" aria-label="Real-time Telemetry">
+          <article class="glass-panel spark-card" id="spark-cpu"></article>
+          <article class="glass-panel spark-card" id="spark-ram"></article>
+          <article class="glass-panel spark-card" id="spark-gpu"></article>
+          <article class="glass-panel spark-card" id="spark-disk"></article>
+        </section>
+
+        <!-- Auto-Dock Sensor & 5-Min Idle Trigger Strip -->
+        <section id="autodock-bar" class="glass-strip autodock-bar" aria-label="Auto-Dock Server Mode">
+          <div class="autodock-left">
+            <span class="autodock-icon" aria-hidden="true">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><circle cx="12" cy="19.5" r="1"></circle><rect x="2" y="3" width="20" height="7" rx="2"></rect></svg>
+            </span>
+            <div class="autodock-text">
+              <div class="autodock-title-row">
+                <strong data-i18n="autoDockTitle">자동 홈서버 전환</strong>
+                <span id="ad-phase-badge" class="badge badge-stopped">--</span>
+              </div>
+              <div id="ad-sensor-row" class="autodock-sensors">
+                <span id="ad-ac-pill" class="badge badge-stopped">AC --</span>
+                <span id="ad-hdmi-pill" class="badge badge-stopped">HDMI --</span>
+                <span id="ad-idle-text" class="num" style="font-size:0.78rem;color:var(--ink-3);"></span>
+              </div>
+            </div>
           </div>
-        </div>
+
+          <div class="autodock-controls">
+            <button type="button" id="btn-bind-hdmi" class="btn btn-sm" hidden></button>
+            <label for="ad-delay" class="sr-only" data-i18n="autoDockDelayLabel">대기 시간</label>
+            <select id="ad-delay" class="glass-select ad-select">
+              <option value="180" data-i18n="delay3m">3분 무변화</option>
+              <option value="300" selected data-i18n="delay5m">5분 무변화</option>
+              <option value="600" data-i18n="delay10m">10분 무변화</option>
+              <option value="900" data-i18n="delay15m">15분 무변화</option>
+            </select>
+            <label class="u433-sw-wrap" id="ad-sw-wrap" title="자동 홈서버 전환 켜기/끄기">
+              <input id="ad-enabled" class="u433-in" type="checkbox" role="switch" aria-label="자동 홈서버 전환">
+              <span class="u433-sw" aria-hidden="true"></span>
+            </label>
+          </div>
+        </section>
+
+        <!-- Hero Overview: Live Segmented Resource Meter + Transparent Mode Shift Preview -->
+        <section class="overview-grid" aria-label="System Overview">
+          <div class="glass-panel telemetry-panel">
+            <div class="telemetry-head">
+              <div>
+                <h1 class="telemetry-title" data-i18n="heroHeading">시스템 리소스 · 서비스 관제</h1>
+                <p id="sys-subtitle" class="telemetry-sub">실시간 하드웨어 및 백그라운드 리소스 점검 중…</p>
+              </div>
+              <span id="power-pill" class="power-pill">
+                <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"></path></svg>
+                <span id="power-label">AC 전원</span>
+              </span>
+            </div>
+
+            <!-- Ported Lucian #472 Interactive Segmented Resource Meter -->
+            <div id="ram-meter" class="u472" aria-label="Memory breakdown"></div>
+
+            <div class="metrics-strip">
+              <div class="metric-cell">
+                <span class="metric-label" data-i18n="metricRam">OS 메모리</span>
+                <span id="m-ram" class="metric-val">--</span>
+                <span id="m-commit" class="metric-meta">Commit --</span>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-label" data-i18n="metricVram">GPU VRAM</span>
+                <span id="m-vram" class="metric-val">--</span>
+                <span id="m-gpu-meta" class="metric-meta">--</span>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-label" data-i18n="metricActive">실행 중 서비스</span>
+                <span id="m-active" class="metric-val">--</span>
+                <span id="m-issues" class="metric-meta">--</span>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-label" data-i18n="metricDisk">시스템 디스크</span>
+                <span id="m-disk" class="metric-val">--</span>
+                <span id="m-uptime" class="metric-meta">--</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Transparent Mode Shift Preview Card -->
+          <aside class="glass-panel shift-panel" aria-labelledby="shift-title">
+            <div class="shift-head">
+              <div>
+                <h2 id="shift-title" class="shift-title">홈서버 모드</h2>
+                <p id="shift-desc" class="shift-desc">모드를 고르면 실제 변경될 항목과 절감 메모리를 먼저 투명하게 보여줍니다.</p>
+              </div>
+              <span id="shift-badge" class="badge badge-running">활성</span>
+            </div>
+
+            <div id="shift-summary" class="shift-summary-row"></div>
+            <div id="shift-diff-list" class="shift-diff-list"></div>
+
+            <div class="shift-actions">
+              <span id="shift-footnote" style="font-size:0.78rem;color:var(--ink-3);">체크 해제한 항목은 유지됩니다</span>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="btn-delete-mode" class="btn btn-danger btn-sm" hidden data-i18n="deleteMode">모드 삭제</button>
+                <button type="button" id="btn-apply-mode" class="btn btn-primary" disabled data-i18n="applyMode">모드 전환 실행</button>
+              </div>
+            </div>
+          </aside>
+        </section>
       </div>
+    </div>
 
-      <div class="autodock-controls">
-        <button type="button" id="btn-bind-hdmi" class="btn btn-sm" hidden></button>
-        <label for="ad-delay" class="sr-only" data-i18n="autoDockDelayLabel">대기 시간</label>
-        <select id="ad-delay" class="glass-select ad-select">
-          <option value="180" data-i18n="delay3m">3분 무변화</option>
-          <option value="300" selected data-i18n="delay5m">5분 무변화</option>
-          <option value="600" data-i18n="delay10m">10분 무변화</option>
-          <option value="900" data-i18n="delay15m">15분 무변화</option>
-        </select>
-        <label class="u433-sw-wrap" id="ad-sw-wrap" title="자동 홈서버 전환 켜기/끄기">
-          <input id="ad-enabled" class="u433-in" type="checkbox" role="switch" aria-label="자동 홈서버 전환">
-          <span class="u433-sw" aria-hidden="true"></span>
-        </label>
+    <!-- ================================================================ -->
+    <!-- PANEL 2: UNIFIED SERVICE CONTROL DECK                            -->
+    <!-- ================================================================ -->
+    <div id="panel-services" role="tabpanel" aria-labelledby="tab-services" hidden="until-found">
+      <div class="panel-stack">
+        <!-- Filter & Search Strip -->
+        <section class="glass-strip controls-bar" aria-label="Service Filters">
+          <div id="cat-chips" class="cat-chips" role="group" aria-label="카테고리 필터"></div>
+
+          <div class="search-sort-group">
+            <div class="search-box">
+              <label for="search-input" class="sr-only" data-i18n="searchLabel">서비스 검색</label>
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+              <input id="search-input" class="glass-input" type="search" placeholder="이름 · 포트 검색 ( / )" autocomplete="off">
+            </div>
+            <label for="status-filter" class="sr-only" data-i18n="statusFilter">상태 필터</label>
+            <select id="status-filter" class="glass-select">
+              <option value="all" data-i18n="filterAll">모든 상태</option>
+              <option value="active" data-i18n="filterActive">실행 중 · 대기</option>
+              <option value="stopped" data-i18n="filterStopped">중지 · 비활성</option>
+              <option value="issues" data-i18n="filterIssues">오류 · 경고</option>
+            </select>
+            <label for="sort-select" class="sr-only" data-i18n="sortLabel">정렬</label>
+            <select id="sort-select" class="glass-select">
+              <option value="memory" data-i18n="sortMemory">메모리 높은 순</option>
+              <option value="status" data-i18n="sortStatus">실행 상태 순</option>
+              <option value="name" data-i18n="sortName">이름 순</option>
+            </select>
+          </div>
+        </section>
+
+        <!-- Main Unified Service Control Deck -->
+        <main class="glass-panel deck-panel">
+          <div class="deck-header">
+            <div class="deck-title-group">
+              <h2 id="deck-heading" style="font-size:1rem;" data-i18n="allServices">발견된 백그라운드 항목</h2>
+              <span id="deck-count" class="deck-count">0개</span>
+            </div>
+            <span style="font-size:0.78rem;color:var(--ink-3);" data-i18n="deckHint">스위치로 즉시 제어하거나 항목을 눌러 상세·로그·워치독을 설정하세요</span>
+          </div>
+          <ul id="service-list" class="service-list" aria-live="polite"></ul>
+        </main>
       </div>
-    </section>
+    </div>
 
-    <!-- Hero Overview: Live Segmented Resource Meter + Transparent Mode Shift Preview -->
-    <section class="overview-grid" aria-label="System Overview">
-      <div class="glass-panel telemetry-panel">
-        <div class="telemetry-head">
-          <div>
-            <h1 class="telemetry-title" data-i18n="heroHeading">백그라운드 서비스 제어</h1>
-            <p id="sys-subtitle" class="telemetry-sub">실시간 하드웨어 및 백그라운드 리소스 점검 중…</p>
+    <!-- ================================================================ -->
+    <!-- PANEL 3: AI · GPU · NPU · WSL CONTROL                            -->
+    <!-- ================================================================ -->
+    <div id="panel-ai-gpu" role="tabpanel" aria-labelledby="tab-ai-gpu" hidden="until-found">
+      <div class="panel-stack">
+        <section id="accelerator-banner" class="glass-panel accel-panel" aria-label="GPU and NPU Status"></section>
+        <section>
+          <div class="section-head-row">
+            <h2 style="font-size:1.05rem;" data-i18n="aiEnginesHeading">로컬 AI 엔진 · 게이트웨이</h2>
+            <span id="ai-engines-sub" style="font-size:0.82rem;color:var(--ink-3);"></span>
           </div>
-          <span id="power-pill" class="power-pill">
-            <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"></path></svg>
-            <span id="power-label">AC 전원</span>
-          </span>
-        </div>
-
-        <!-- Ported Lucian #472 Interactive Segmented Resource Meter -->
-        <div id="ram-meter" class="u472" aria-label="Memory breakdown"></div>
-
-        <div class="metrics-strip">
-          <div class="metric-cell">
-            <span class="metric-label" data-i18n="metricRam">OS 메모리</span>
-            <span id="m-ram" class="metric-val">--</span>
-            <span id="m-commit" class="metric-meta">Commit --</span>
-          </div>
-          <div class="metric-cell">
-            <span class="metric-label" data-i18n="metricVram">GPU VRAM</span>
-            <span id="m-vram" class="metric-val">--</span>
-            <span id="m-gpu-meta" class="metric-meta">--</span>
-          </div>
-          <div class="metric-cell">
-            <span class="metric-label" data-i18n="metricActive">실행 중 서비스</span>
-            <span id="m-active" class="metric-val">--</span>
-            <span id="m-issues" class="metric-meta">--</span>
-          </div>
-          <div class="metric-cell">
-            <span class="metric-label" data-i18n="metricDisk">시스템 디스크</span>
-            <span id="m-disk" class="metric-val">--</span>
-            <span id="m-uptime" class="metric-meta">--</span>
-          </div>
-        </div>
+          <div id="ai-cards-grid" class="ai-cards-grid"></div>
+        </section>
+        <section id="wsl-section" class="glass-panel wsl-panel" hidden></section>
       </div>
+    </div>
 
-      <!-- Transparent Mode Shift Preview Card -->
-      <aside class="glass-panel shift-panel" aria-labelledby="shift-title">
-        <div class="shift-head">
-          <div>
-            <h2 id="shift-title" class="shift-title">홈서버 모드</h2>
-            <p id="shift-desc" class="shift-desc">모드를 고르면 실제 변경될 항목과 절감 메모리를 먼저 투명하게 보여줍니다.</p>
+    <!-- ================================================================ -->
+    <!-- PANEL 4: NETWORK · TAILSCALE SERVE · WATCHDOG                    -->
+    <!-- ================================================================ -->
+    <div id="panel-network" role="tabpanel" aria-labelledby="tab-network" hidden="until-found">
+      <div class="panel-stack">
+        <!-- Watchdog & Desktop Notifications Card -->
+        <section class="glass-panel watchdog-panel" aria-labelledby="wd-heading">
+          <div class="section-head-row" style="margin-bottom:12px;">
+            <div>
+              <h2 id="wd-heading" style="font-size:1.02rem;" data-i18n="watchdogHeading">자동 복구 워치독 &amp; 데스크톱 알림</h2>
+              <p style="font-size:0.82rem;color:var(--ink-2);margin-top:3px;" data-i18n="watchdogDesc">감시 대상으로 지정한 서비스가 비정상 중지되면 백오프·상한(15분 3회) 내에서 무창 자동 재시작합니다.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btn-test-notify" class="btn btn-sm" data-i18n="testNotifyBtn">테스트 알림</button>
+              <a href="/api/export/diagnostics" class="btn btn-sm" id="btn-export-diag" data-i18n="exportDiagBtn">진단 JSON 저장</a>
+            </div>
           </div>
-          <span id="shift-badge" class="badge badge-running">활성</span>
-        </div>
+          <div id="watchdog-controls" class="watchdog-controls"></div>
+          <div id="watchdog-events" class="watchdog-events"></div>
+        </section>
 
-        <div id="shift-summary" class="shift-summary-row"></div>
-        <div id="shift-diff-list" class="shift-diff-list"></div>
-
-        <div class="shift-actions">
-          <span id="shift-footnote" style="font-size:0.78rem;color:var(--ink-3);">체크 해제한 항목은 유지됩니다</span>
-          <div style="display:flex;gap:8px;">
-            <button type="button" id="btn-delete-mode" class="btn btn-danger btn-sm" hidden data-i18n="deleteMode">모드 삭제</button>
-            <button type="button" id="btn-apply-mode" class="btn btn-primary" disabled data-i18n="applyMode">모드 전환 실행</button>
+        <!-- Tailscale Serve Proxy Map -->
+        <section class="glass-panel net-panel">
+          <div class="section-head-row" style="margin-bottom:10px;">
+            <div>
+              <h2 style="font-size:1.02rem;" data-i18n="serveMapHeading">Tailscale Serve 프록시 맵</h2>
+              <p id="serve-summary" style="font-size:0.82rem;color:var(--ink-2);margin-top:3px;"></p>
+            </div>
           </div>
-        </div>
-      </aside>
-    </section>
+          <div id="serve-list" class="serve-list"></div>
+        </section>
 
-    <!-- Filter & Search Strip -->
-    <section class="glass-strip controls-bar" aria-label="Service Filters">
-      <div id="cat-chips" class="cat-chips" role="group" aria-label="카테고리 필터"></div>
-
-      <div class="search-sort-group">
-        <div class="search-box">
-          <label for="search-input" class="sr-only" data-i18n="searchLabel">서비스 검색</label>
-          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
-          <input id="search-input" class="glass-input" type="search" placeholder="이름 · 포트 검색 ( / )" autocomplete="off">
-        </div>
-        <label for="status-filter" class="sr-only" data-i18n="statusFilter">상태 필터</label>
-        <select id="status-filter" class="glass-select">
-          <option value="all" data-i18n="filterAll">모든 상태</option>
-          <option value="active" data-i18n="filterActive">실행 중 · 대기</option>
-          <option value="stopped" data-i18n="filterStopped">중지 · 비활성</option>
-          <option value="issues" data-i18n="filterIssues">오류 · 경고</option>
-        </select>
-        <label for="sort-select" class="sr-only" data-i18n="sortLabel">정렬</label>
-        <select id="sort-select" class="glass-select">
-          <option value="memory" data-i18n="sortMemory">메모리 높은 순</option>
-          <option value="status" data-i18n="sortStatus">실행 상태 순</option>
-          <option value="name" data-i18n="sortName">이름 순</option>
-        </select>
+        <!-- Port Binding Exposure Audit -->
+        <section class="glass-panel net-panel">
+          <div class="section-head-row" style="margin-bottom:10px;">
+            <div>
+              <h2 style="font-size:1.02rem;" data-i18n="portAuditHeading">로컬 포트 바인딩 보안 감사</h2>
+              <p id="port-audit-summary" style="font-size:0.82rem;color:var(--ink-2);margin-top:3px;"></p>
+            </div>
+            <select id="port-scope-filter" class="glass-select ad-select" aria-label="Binding scope filter">
+              <option value="all" data-i18n="scopeAll">전체 바인딩</option>
+              <option value="wildcard" data-i18n="scopeWildcard">0.0.0.0 / :: 외부 노출</option>
+              <option value="loopback" data-i18n="scopeLoopback">127.0.0.1 로컬 전용</option>
+              <option value="tailnet" data-i18n="scopeTailnet">Tailnet 전용</option>
+            </select>
+          </div>
+          <div class="net-table-wrap">
+            <table class="net-table">
+              <thead>
+                <tr>
+                  <th data-i18n="colPort">포트</th>
+                  <th data-i18n="colAddress">바인딩 주소</th>
+                  <th data-i18n="colScope">범위</th>
+                  <th data-i18n="colOwner">서비스 / 프로세스</th>
+                  <th data-i18n="colHealth">상태</th>
+                </tr>
+              </thead>
+              <tbody id="port-audit-body"></tbody>
+            </table>
+          </div>
+        </section>
       </div>
-    </section>
-
-    <!-- Main Unified Service Control Deck -->
-    <main class="glass-panel deck-panel">
-      <div class="deck-header">
-        <div class="deck-title-group">
-          <h2 id="deck-heading" style="font-size:1rem;" data-i18n="allServices">발견된 백그라운드 항목</h2>
-          <span id="deck-count" class="deck-count">0개</span>
-        </div>
-        <span style="font-size:0.78rem;color:var(--ink-3);" data-i18n="deckHint">스위치로 즉시 제어하거나 항목을 눌러 상세 경로·모드 포함 여부를 설정하세요</span>
-      </div>
-      <ul id="service-list" class="service-list" aria-live="polite"></ul>
-    </main>
+    </div>
 
     <footer class="footer-bar">
       <div class="footer-meta">
-        <span>DockShift</span>
+        <span>DockShift v2.0</span>
         <span>Loopback 127.0.0.1</span>
-        <span>Host / Origin / CSRF Guard Active</span>
+        <span>Host / Origin / CSRF / No-Wake Guard Active</span>
       </div>
       <span id="last-updated" class="num">--</span>
     </footer>
   </div>
 
-  <!-- Native <dialog closedby="any"> Service Inspector -->
-  <dialog id="inspector-dialog" class="glass-dialog" closedby="any" aria-labelledby="insp-title">
+  <!-- Native <dialog closedby="any"> Service Inspector + Live Log Tailer -->
+  <dialog id="inspector-dialog" class="glass-dialog dialog-wide" closedby="any" aria-labelledby="insp-title">
     <div class="dialog-shell">
       <div class="dialog-header">
         <div>

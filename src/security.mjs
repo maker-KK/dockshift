@@ -66,6 +66,8 @@ export function applySecurityHeaders(res, { isHtml = false } = {}) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('Cache-Control', 'no-store');
   if (isHtml) {
@@ -78,6 +80,7 @@ export function applySecurityHeaders(res, { isHtml = false } = {}) {
         "font-src 'self' https://cdn.jsdelivr.net data:",
         "img-src 'self' data:",
         "connect-src 'self'",
+        "object-src 'none'",
         "frame-ancestors 'none'",
         "base-uri 'self'",
         "form-action 'self'",

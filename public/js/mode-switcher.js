@@ -54,7 +54,8 @@ export function createModeSwitcher(tabsEl, pillEl, { onSelect }) {
           ? '<span style="width:6px;height:6px;border-radius:50%;background:var(--ok);display:inline-block;flex:none;" aria-hidden="true"></span>'
           : '';
 
-      btn.innerHTML = `${MODE_ICONS[mode.icon] || MODE_ICONS.spark}<span>${escapeHtml(label)}</span>${dot}`;
+      const iconHtml = Object.hasOwn(MODE_ICONS, mode.icon) ? MODE_ICONS[mode.icon] : MODE_ICONS.spark;
+      btn.innerHTML = `${iconHtml}<span>${escapeHtml(label)}</span>${dot}`;
 
       btn.addEventListener('click', () => {
         if (currentSelectedId !== mode.id) {

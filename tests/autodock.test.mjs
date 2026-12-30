@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { describe, it } from 'node:test';
-import { AutoDockWatcher, matchHdmiDisplay } from '../src/autodock.mjs';
+import { AutoDockWatcher, matchHdmiDisplay, probeDockSensorsWindows } from '../src/autodock.mjs';
 import { createDockShiftServer } from '../src/http-server.mjs';
 import { ProfileStore } from '../src/profiles.mjs';
 
@@ -182,5 +182,13 @@ describe('AutoDockWatcher 5-minute AC + HDMI + Idle state machine', () => {
     } finally {
       await srv.close();
     }
+  });
+
+  it('probes live Windows sensors cleanly without Add-Type compiler errors', { skip: process.platform !== 'win32' }, async () => {
+    const sensors = await probeDockSensorsWindows();
+    assert.equal(typeof sensors.onAc, 'boolean');
+    assert.equal(typeof sensors.idleSec, 'number');
+    assert.ok(Number.isFinite(sensors.idleSec) && sensors.idleSec >= 0);
+    assert.ok(Array.isArray(sensors.displays));
   });
 });
